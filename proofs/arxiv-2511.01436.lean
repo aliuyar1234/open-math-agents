@@ -1,9 +1,45 @@
 import OMAStatements.S_arxiv_2511_01436
 
-namespace XiongBernoulli
+namespace XiongElim
+def columnPowers : Fin 16 → ℕ × ℕ × ℕ :=
+  ![(0,0,0),(0,0,1),(0,0,2),(0,1,0),(0,1,1),(0,2,0),(0,3,0),(1,0,0),
+    (1,0,1),(1,1,0),(1,1,1),(1,2,0),(2,0,0),(2,0,1),(2,1,0),(3,0,0)]
 
-def IsPInt (p : ℕ) (q : ℚ) : Prop :=
-  ∃ a b : ℤ, ¬ (p : ℤ) ∣ b ∧ q = (a : ℚ) / b
+def rawPairs : Fin 16 → List (Fin 16 × Fin 16) := ![
+  [(0,0)],
+  [(0,1),(1,0)],
+  [(0,2),(1,1),(2,0)],
+  [(0,3),(3,0)],
+  [(0,4),(1,3),(3,1),(4,0)],
+  [(0,5),(3,3),(5,0)],
+  [(0,6),(3,5),(5,3),(6,0)],
+  [(0,7),(7,0)],
+  [(0,8),(1,7),(7,1),(8,0)],
+  [(0,9),(3,7),(7,3),(9,0)],
+  [(0,10),(1,9),(3,8),(4,7),(7,4),(8,3),(9,1),(10,0)],
+  [(0,11),(3,9),(5,7),(7,5),(9,3),(11,0)],
+  [(0,12),(7,7),(12,0)],
+  [(0,13),(1,12),(7,8),(8,7),(12,1),(13,0)],
+  [(0,14),(3,12),(7,9),(9,7),(12,3),(14,0)],
+  [(0,15),(7,12),(12,7),(15,0)]]
+
+private def selectPairs (k : Fin 16) : List (Fin 16 × Fin 16) :=
+  (List.finRange 16).flatMap fun i =>
+    ((List.finRange 16).filter (fun j => decide (columnPowers i + columnPowers j = columnPowers k))).map fun j => (i,j)
+
+private theorem selectPairs_mem (i j k : Fin 16) :
+    (i,j) ∈ selectPairs k ↔ columnPowers i + columnPowers j = columnPowers k := by
+  simp [selectPairs,List.mem_flatMap,List.mem_map,List.mem_filter]
+
+private def pairTable : {_u : Unit // (∀ k, (rawPairs k).Nodup) ∧
+    ∀ i j k, (i,j) ∈ rawPairs k ↔ columnPowers i + columnPowers j = columnPowers k} := by
+  have eq : ∀ k, rawPairs k = selectPairs k := by intro k; fin_cases k <;> decide +kernel
+  exact ⟨(),by decide +kernel,fun i j k => (eq k) ▸ selectPairs_mem i j k⟩
+end XiongElim
+
+noncomputable section
+
+namespace XiongBernoulli
 
 def ModEqP (p : ℕ) (q : ℚ) (r : ZMod p) : Prop :=
   ∃ a b : ℤ, ¬ (p : ℤ) ∣ b ∧ q = (a : ℚ) / b ∧ (a : ZMod p) = b * r
@@ -16,11 +52,6 @@ private theorem den_ok {b : ℤ} (hb : ¬ (p : ℤ) ∣ b) : (b : ZMod p) ≠ 0 
 omit [Fact p.Prime] in
 private theorem den_rat {b : ℤ} (hb : ¬ (p : ℤ) ∣ b) : (b : ℚ) ≠ 0 := by
   exact_mod_cast (fun h => hb (h ▸ dvd_zero _) : b ≠ 0)
-
-omit [Fact p.Prime] in
-theorem ModEqP.isPInt (h : ModEqP p x r) : IsPInt p x := by
-  obtain ⟨a,b,hb,hx,_⟩ := h
-  exact ⟨a,b,hb,hx⟩
 
 theorem ModEqP.unique (h : ModEqP p x r) (h' : ModEqP p x s) : r = s := by
   obtain ⟨a,b,hb,rfl,ha⟩ := h
@@ -83,74 +114,15 @@ def lamQ (k : ℕ) : ℚ := -(4 * (k : ℚ)) / bernoulli (2 * k)
 
 def voronoiSum (p g e : ℕ) : ZMod p :=
   ∑ u ∈ Finset.Ico 1 p, (((g * u) / p : ℕ) : ZMod p) * ((g * u : ZMod p) ^ (e-1))
-private theorem bern_3 : bernoulli 3 = 0 := bernoulli_eq_zero_of_odd (by decide) (by decide)
+def voronoiNat (p g e : ℕ) := ((List.range' 1 (p-1)).map fun u =>
+  (g*u/p) * (g*u)^(e-1)).sum
 
-private theorem bern_4 : bernoulli 4 = -1/30 := by
-  have h := sum_bernoulli 5
-  norm_num [Finset.sum_range_succ, Nat.choose, bern_3] at h
-  linarith
+theorem voronoiNat_eq (p g e : ℕ) : (voronoiNat p g e : ZMod p) = voronoiSum p g e := by
+  unfold voronoiNat voronoiSum
+  rw [Nat.cast_list_sum]
+  simp only [List.map_map,Function.comp_def,Nat.cast_mul,Nat.cast_pow]
+  rfl
 
-private theorem bern_5 : bernoulli 5 = 0 := bernoulli_eq_zero_of_odd (by decide) (by decide)
-
-private theorem bern_6 : bernoulli 6 = 1/42 := by
-  have h := sum_bernoulli 7
-  norm_num [Finset.sum_range_succ, Nat.choose, bern_3, bern_4, bern_5] at h
-  linarith
-
-private theorem bern_7 : bernoulli 7 = 0 := bernoulli_eq_zero_of_odd (by decide) (by decide)
-
-private theorem bern_8 : bernoulli 8 = -1/30 := by
-  have h := sum_bernoulli 9
-  norm_num [Finset.sum_range_succ, Nat.choose, bern_3, bern_4, bern_5, bern_6, bern_7] at h
-  linarith
-
-private theorem bern_9 : bernoulli 9 = 0 := bernoulli_eq_zero_of_odd (by decide) (by decide)
-
-private theorem bern_10 : bernoulli 10 = 5/66 := by
-  have h := sum_bernoulli 11
-  norm_num [Finset.sum_range_succ, Nat.choose, bern_3, bern_4, bern_5, bern_6, bern_7, bern_8, bern_9] at h
-  linarith
-
-private theorem bern_11 : bernoulli 11 = 0 := bernoulli_eq_zero_of_odd (by decide) (by decide)
-
-private theorem bern_12 : bernoulli 12 = -691/2730 := by
-  have h := sum_bernoulli 13
-  norm_num [Finset.sum_range_succ, Nat.choose, bern_3, bern_4, bern_5, bern_6, bern_7, bern_8, bern_9, bern_10, bern_11] at h
-  linarith
-
-private theorem bern_13 : bernoulli 13 = 0 := bernoulli_eq_zero_of_odd (by decide) (by decide)
-
-private theorem bern_14 : bernoulli 14 = 7/6 := by
-  have h := sum_bernoulli 15
-  norm_num [Finset.sum_range_succ, Nat.choose, bern_3, bern_4, bern_5, bern_6, bern_7, bern_8, bern_9, bern_10, bern_11, bern_12, bern_13] at h
-  linarith
-
-theorem lamQ_1 : lamQ 1 = -24 := by norm_num [lamQ]
-
-theorem lamQ_2 : lamQ 2 = 240 := by norm_num [lamQ, bern_4]
-
-theorem lamQ_3 : lamQ 3 = -504 := by norm_num [lamQ, bern_6]
-
-theorem lamQ_4 : lamQ 4 = 480 := by norm_num [lamQ, bern_8]
-
-theorem lamQ_5 : lamQ 5 = -264 := by norm_num [lamQ, bern_10]
-
-theorem lamQ_7 : lamQ 7 = -24 := by norm_num [lamQ, bern_14]
-
-theorem sigma_mod_p {i k k0 : ℕ} (hi : i < p) (hk : 0 < k) (hk0 : 0 < k0)
-    (he : 2*k ≡ 2*k0 [MOD p-1]) :
-    (ArithmeticFunction.sigma (2*k-1) i : ZMod p) = (ArithmeticFunction.sigma (2*k0-1) i : ZMod p) := by
-  simp only [ArithmeticFunction.sigma_apply,Nat.cast_sum,Nat.cast_pow]
-  apply Finset.sum_congr rfl
-  intro d hd
-  have hn : (d : ZMod p) ≠ 0 := by
-    apply mt (ZMod.natCast_eq_zero_iff d p).mp
-    exact Nat.not_dvd_of_pos_of_lt (Nat.pos_of_mem_divisors hd) ((Nat.divisor_le hd).trans_lt hi)
-  have he' : (2*k-1) ≡ (2*k0-1) [MOD p-1] := by
-    apply Nat.ModEq.add_right_cancel' 1
-    simpa [Nat.sub_add_cancel (by omega : 1 ≤ 2*k),Nat.sub_add_cancel (by omega : 1 ≤ 2*k0)] using he
-  rw [← pow_mod_orderOf,← pow_mod_orderOf (d : ZMod p) (2*k0-1)]
-  exact congrArg _ (he'.of_dvd (orderOf_dvd_of_pow_eq_one (ZMod.pow_card_sub_one_eq_one hn)))
 theorem ModEqP.natCast (a : ℕ) : ModEqP p a (a : ZMod p) := by
   simpa only [Int.cast_natCast] using ModEqP.intCast (p := p) (a : ℤ)
 
@@ -195,9 +167,8 @@ private theorem linear_bound (a p : ℕ) (hp : a < p) (ha : 0 < a) (n : ℕ) : n
 
 /-- Dividing the binomial expansion by the exponent changes the denominator of its
 higher terms to the term index. This remains valid when the prime divides the exponent. -/
-private theorem taylor_step (hp : 2 < p) (m : ℕ) (z Q : ℤ) :
-    ModEqP p (((((z : ℚ)+p*Q)^(m+1)-z^(m+1))/((m+1 : ℕ)* (p : ℚ))))
-      ((Q : ZMod p)*z^m) := by
+private noncomputable def verified_taylor_step (hp : 2 < p) (m : ℕ) (z Q : ℤ) : PLift (ModEqP p (((((z : ℚ)+p*Q)^(m+1)-z^(m+1))/((m+1 : ℕ)* (p : ℚ))))
+      ((Q : ZMod p)*z^m)) := ⟨by
   let T (i : ℕ) : ℚ := ((p : ℚ)*Q)^i * z^(m+1-i) * (m+1).choose i
   have hsum : ((z : ℚ)+p*Q)^(m+1) = ∑ i ∈ Finset.range (m+2), T i := by
     rw [add_comm,add_pow]
@@ -225,7 +196,12 @@ private theorem taylor_step (hp : 2 < p) (m : ℕ) (z Q : ℤ) :
     field_simp
     rw [mul_pow,pow_succ (p : ℚ) (j+1)]
     linear_combination (p : ℚ)^(j+1) * Q^(j+2) * z^(m-(j+1)) * (p : ℚ) * hc.symm
-  · simp
+  · simp⟩
+
+private theorem taylor_step (hp : 2 < p) (m : ℕ) (z Q : ℤ) :
+    ModEqP p (((((z : ℚ)+p*Q)^(m+1)-z^(m+1))/((m+1 : ℕ)* (p : ℚ))))
+      ((Q : ZMod p)*z^m) :=
+  (verified_taylor_step hp m z Q).down
 
 private theorem residue_pow {a n m : ℕ} (ha : (a : ZMod p) ≠ 0) (he : n ≡ m [MOD p-1]) :
     (a : ZMod p)^n = (a : ZMod p)^m := by
@@ -546,11 +522,10 @@ theorem lambda_mod_p_of_dvd {k : ℕ} (hp : 2 < p) (hk : 0 < k) (hd : (p-1) ∣ 
     field_simp [hb,(by exact_mod_cast (Fact.out : p.Prime).ne_zero : (p : ℚ) ≠ 0)]
   · simp
 
-theorem bernoulli_div_two_k_mod_p {g k k0 : ℕ} (hg : 0 < g) (hgp : g < p)
+private noncomputable def verified_bernoulli_div_two_k_mod_p {g k k0 : ℕ} (hg : 0 < g) (hgp : g < p)
     (hk : 0 < k) (hk0 : 0 < k0) (hlt : 2*k0 < p-1) (he : 2*k ≡ 2*k0 [MOD p-1])
-    (hu : (g : ZMod p)^(2*k0)-1 ≠ 0) :
-    ModEqP p (bernoulli (2*k)/(2*(k : ℚ)))
-      (voronoiSum p g (2*k0) * ((g : ZMod p)^(2*k0)-1)⁻¹) := by
+    (hu : (g : ZMod p)^(2*k0)-1 ≠ 0) : PLift (ModEqP p (bernoulli (2*k)/(2*(k : ℚ)))
+      (voronoiSum p g (2*k0) * ((g : ZMod p)^(2*k0)-1)⁻¹)) := ⟨by
   let n := 2*k
   have hn : 0 < n := by dsimp [n]; omega
   have hns : n-1+1=n := by omega
@@ -608,7 +583,14 @@ theorem bernoulli_div_two_k_mod_p {g k k0 : ℕ} (hg : 0 < g) (hgp : g < p)
   · push_cast [P]
     rw [mul_sub,sub_sub_cancel,mul_div_cancel_left₀ _ (hfactor.ne_zero hu)]
     simp [n]
-  · simp [div_eq_mul_inv]
+  · simp [div_eq_mul_inv]⟩
+
+theorem bernoulli_div_two_k_mod_p {g k k0 : ℕ} (hg : 0 < g) (hgp : g < p)
+    (hk : 0 < k) (hk0 : 0 < k0) (hlt : 2*k0 < p-1) (he : 2*k ≡ 2*k0 [MOD p-1])
+    (hu : (g : ZMod p)^(2*k0)-1 ≠ 0) :
+    ModEqP p (bernoulli (2*k)/(2*(k : ℚ)))
+      (voronoiSum p g (2*k0) * ((g : ZMod p)^(2*k0)-1)⁻¹) :=
+  (verified_bernoulli_div_two_k_mod_p hg hgp hk hk0 hlt he hu).down
 
 theorem lambda_mod_p_of_not_dvd {g k k0 : ℕ} (hg : 0 < g) (hgp : g < p)
     (hk : 0 < k) (hk0 : 0 < k0) (hlt : 2*k0 < p-1) (he : 2*k ≡ 2*k0 [MOD p-1])
@@ -627,36 +609,38 @@ theorem lambda_mod_p_of_not_dvd {g k k0 : ℕ} (hg : 0 < g) (hgp : g < p)
 
 end XiongBernoulli
 
+namespace XiongBridge
+private def divisorsChecked : { ls : List (List ℕ) //
+    ∀ j : Fin 71, ((ls[j.val]?.getD [] : List ℕ) : Multiset ℕ) = j.val.divisors.val } :=
+  ⟨[[],[1],[1,2],[1,3],[1,2,4],[1,5],[1,2,3,6],[1,7],[1,2,4,8],[1,3,9],[1,2,5,10],[1,11],[1,2,3,4,6,12],[1,13],[1,2,7,14],[1,3,5,15],[1,2,4,8,16],[1,17],[1,2,3,6,9,18],[1,19],[1,2,4,5,10,20],[1,3,7,21],[1,2,11,22],[1,23],[1,2,3,4,6,8,12,24],[1,5,25],[1,2,13,26],[1,3,9,27],[1,2,4,7,14,28],[1,29],[1,2,3,5,6,10,15,30],[1,31],[1,2,4,8,16,32],[1,3,11,33],[1,2,17,34],[1,5,7,35],[1,2,3,4,6,9,12,18,36],[1,37],[1,2,19,38],[1,3,13,39],[1,2,4,5,8,10,20,40],[1,41],[1,2,3,6,7,14,21,42],[1,43],[1,2,4,11,22,44],[1,3,5,9,15,45],[1,2,23,46],[1,47],[1,2,3,4,6,8,12,16,24,48],[1,7,49],[1,2,5,10,25,50],[1,3,17,51],[1,2,4,13,26,52],[1,53],[1,2,3,6,9,18,27,54],[1,5,11,55],[1,2,4,7,8,14,28,56],[1,3,19,57],[1,2,29,58],[1,59],[1,2,3,4,5,6,10,12,15,20,30,60],[1,61],[1,2,31,62],[1,3,7,9,21,63],[1,2,4,8,16,32,64],[1,5,13,65],[1,2,3,6,11,22,33,66],[1,67],[1,2,4,17,34,68],[1,3,23,69],[1,2,5,7,10,14,35,70]], by decide +kernel⟩
+
+def sigmaFast (e i : ℕ) : ℕ :=
+  if i < 71 then (((divisorsChecked.val[i]?.getD []).map (· ^ e)).sum)
+  else ArithmeticFunction.sigma e i
+
+theorem sigmaFast_eq (e i : ℕ) : sigmaFast e i = ArithmeticFunction.sigma e i := by
+  unfold sigmaFast
+  split_ifs with h
+  · have H : ∀ j : Fin 71, ((divisorsChecked.val[j.val]?.getD [] : List ℕ) : Multiset ℕ) =
+        j.val.divisors.val := divisorsChecked.property
+    rw [ArithmeticFunction.sigma_apply]
+    change (((divisorsChecked.val[i]?.getD [] : List ℕ) : Multiset ℕ).map (· ^ e)).sum = _
+    rw [H ⟨i,h⟩]
+    rfl
+  · rfl
+
+end XiongBridge
+
 namespace XiongDet
 
-def modPowFuel (p : ℕ) : ℕ → ℕ → ℕ → ℕ
-  | 0, _, _ => 1
-  | f+1, a, e =>
-    let z := modPowFuel p f (a*a % p) (e/2)
-    if e%2 = 0 then z else a*z % p
+def modInv (p a : ℕ) : ℕ := a^(p-2)%p
 
-def modInv (p a : ℕ) : ℕ := modPowFuel p 9 a (p-2)
-
-theorem modPowFuel_spec (p f a e : ℕ) (h : e < 2^f) :
-    (modPowFuel p f a e : ZMod p) = (a : ZMod p)^e := by
-  induction f generalizing a e with
-  | zero => have : e = 0 := by simpa using h
-            simp [this, modPowFuel]
-  | succ f ih =>
-    have he : e/2 < 2^f := by rw [pow_succ] at h; omega
-    have hz := ih (a*a%p) (e/2) he
-    rw [ZMod.natCast_mod,Nat.cast_mul,← sq (a : ZMod p),← pow_mul] at hz
-    by_cases hr : e%2 = 0
-    · simpa only [modPowFuel,hr,if_true,show 2*(e/2) = e by omega] using hz
-    · simp only [modPowFuel,if_neg hr,ZMod.natCast_mod,Nat.cast_mul,hz,← pow_succ',
-        show 2*(e/2)+1 = e by omega]
-
-theorem modInv_mul_eq_one {p a : ℕ} [Fact p.Prime] (hp : p < 512) (ha : a%p ≠ 0) :
+theorem modInv_mul_eq_one {p a : ℕ} [Fact p.Prime] (_hp : p < 512) (ha : a%p ≠ 0) :
     ((modInv p a * a : ℕ) : ZMod p) = 1 := by
   have hn : (a : ZMod p) ≠ 0 := by
     exact mt (ZMod.natCast_eq_zero_iff a p).mp (mt Nat.dvd_iff_mod_eq_zero.mp ha)
   have h2 := (Fact.out : p.Prime).two_le
-  rw [Nat.cast_mul,modInv,modPowFuel_spec _ _ _ _ (by norm_num; omega),← pow_succ,
+  rw [Nat.cast_mul,modInv,ZMod.natCast_mod,Nat.cast_pow,← pow_succ,
     show p-2+1 = p-1 by omega,ZMod.pow_card_sub_one_eq_one hn]
 
 theorem poly_eq_of_eval_range {p d : ℕ} [Fact p.Prime] (hd : d < p)
@@ -909,18 +893,6 @@ theorem detList_eq_det {p : ℕ} [Fact p.Prime] (hp : p < 512) (n : ℕ)
     (detList p n rows 1 : ZMod p) = M.det := by
   simpa using detList_acc hp n M rows 1 hr
 
-theorem detList_eq_det_of_get {p : ℕ} [Fact p.Prime] (hp : p < 512) (n : ℕ)
-    (M : Matrix (Fin n) (Fin n) (ZMod p)) (rows : List (List ℕ))
-    (hrows : rows.length = n)
-    (hcols : ∀ i : Fin n, (rows[i.val]'(i.isLt.trans_eq hrows.symm)).length = n)
-    (hentries : ∀ i j : Fin n,
-      (((rows[i.val]'(i.isLt.trans_eq hrows.symm))[j.val]'(j.isLt.trans_eq (hcols i).symm) : ℕ) : ZMod p) = M i j) :
-    (detList p n rows 1 : ZMod p) = M.det := by
-  apply detList_eq_det hp
-  intro i j
-  simpa only [entry,getElem?_pos rows i.val (i.isLt.trans_eq hrows.symm),Option.getD_some,
-    getElem?_pos (rows[i.val]'(i.isLt.trans_eq hrows.symm)) j.val (j.isLt.trans_eq (hcols i).symm)] using hentries i j
-
 end XiongDet
 
 namespace XiongTransfer
@@ -944,17 +916,6 @@ noncomputable abbrev pIntSubring : Subring ℚ :=
 
 instance : IsLocalization (denominators p) (pIntSubring p) :=
   Localization.subalgebra.isLocalization_ofField ℚ _ (denominators_regular p)
-
-theorem mem_pIntSubring (q : ℚ) : q ∈ pIntSubring p ↔ ¬ p ∣ q.den := by
-  change (∃ (a b : ℤ), ∃ _ : b ∈ denominators p, q = (a : ℚ) * (b : ℚ)⁻¹) ↔ _
-  constructor
-  · rintro ⟨a, b, hb, rfl⟩ h
-    apply hb
-    rw [← div_eq_mul_inv, ← Rat.divInt_eq_div] at h
-    exact (Int.natCast_dvd_natCast.mpr h).trans (Rat.den_dvd a b)
-  · intro h
-    exact ⟨q.num, q.den, fun hh => h (Int.natCast_dvd_natCast.mp hh), by
-      simpa [← div_eq_mul_inv] using (Rat.num_div_den q).symm⟩
 
 noncomputable abbrev toRat := (pIntSubring p).subtype
 noncomputable abbrev toComplex := (algebraMap ℚ ℂ).comp (toRat p)
@@ -980,13 +941,6 @@ noncomputable def toZMod : pIntSubring p →+* ZMod p :=
   IsLocalization.lift (M := denominators p) (g := Int.castRingHom _) (fun c =>
     by exact isUnit_iff_ne_zero.mpr (fun h => c.2 ((ZMod.intCast_zmod_eq_zero_iff_dvd ..).1 h)))
 
-theorem toZModPow_intCast (e : ℕ) (c : ℤ) :
-    toZModPow p e c = (c : ZMod (p ^ e)) := map_intCast .. 
-
-theorem toZModPow_compat {i j : ℕ} (h : i ≤ j) :
-    (ZMod.castHom (pow_dvd_pow p h) _).comp (toZModPow p j) = toZModPow p i :=
-  IsLocalization.ringHom_ext (denominators p) (Subsingleton.elim ..)
-
 theorem toZMod_compat {e : ℕ} (h : 1 ≤ e) :
     (ZMod.castHom (dvd_pow_self p (by omega : e ≠ 0)) _).comp (toZModPow p e) = toZMod p :=
   IsLocalization.ringHom_ext (denominators p) (Subsingleton.elim ..)
@@ -1004,10 +958,6 @@ theorem isUnit_of_toZMod_ne_zero {x : pIntSubring p} (hx : toZMod p x ≠ 0) : I
   rw [← hab] at H
   exact isUnit_of_mul_isUnit_left H
 
-theorem isUnit_toZModPow_of_toZMod_ne_zero (e : ℕ) {x : pIntSubring p}
-    (hx : toZMod p x ≠ 0) : IsUnit (toZModPow p e x) :=
-  (isUnit_of_toZMod_ne_zero p hx).map _
-
 theorem clearDenom (f : Polynomial (pIntSubring p)) :
     ∃ (c : ℤ) (G : Polynomial ℤ), ¬ (p : ℤ) ∣ c ∧
       G.map (Int.castRingHom (pIntSubring p)) = C (c : pIntSubring p) * f := by
@@ -1019,15 +969,6 @@ private theorem map_clear {R S : Type*} [CommRing R] [CommRing S] (φ : R →+* 
     (h : G.map (Int.castRingHom R) = C (c : R) * f) :
     G.map (Int.castRingHom S) = C (c : S) * f.map φ := by
   simpa [Polynomial.map_map, show φ.comp (Int.castRingHom R) = Int.castRingHom S from Subsingleton.elim ..] using congrArg (Polynomial.map φ) h
-
-/-- One integer denominator clears both the rational and prime-power images. -/
-theorem clearDenomPoly (f : Polynomial (pIntSubring p)) (e : ℕ) :
-    ∃ (c : ℤ) (G : Polynomial ℤ), ¬ (p : ℤ) ∣ c ∧
-      C (c : ℚ) * f.map (toRat p) = G.map (Int.castRingHom ℚ) ∧
-      G.map (Int.castRingHom (ZMod (p ^ e))) = C (c : ZMod (p ^ e)) * f.map (toZModPow p e) := by
-  obtain ⟨c,G,hc,h⟩ := clearDenom p f
-  exact ⟨c,G,hc,(map_clear (toRat p) h).symm,map_clear (toZModPow p e) h⟩
-
 
 private theorem primitive_associate (g : Polynomial ℚ) (hg : g ≠ 0) :
     ∃ F : Polynomial ℤ, F.IsPrimitive ∧ Associated (F.map (Int.castRingHom ℚ)) g := by
@@ -1056,12 +997,6 @@ def FactorsAt (a : ℂ) (F : Polynomial ℤ) : Prop :=
   ∀ P : Polynomial (pIntSubring p), (P.map (toComplex p)).eval a = 0 →
     ∃ (c : ℤ) (Q : Polynomial ℤ), ¬ (p : ℤ) ∣ c ∧
       (F * Q).map (Int.castRingHom (pIntSubring p)) = C (c : pIntSubring p) * P
-
-theorem FactorsAt.rational {a F} (h : FactorsAt p a F) {P : Polynomial (pIntSubring p)} (hP : (P.map (toComplex p)).eval a = 0) :
-    ∃ (c : ℤ) (Q : Polynomial ℤ), ¬ (p : ℤ) ∣ c ∧
-      C (c : ℚ) * P.map (toRat p) = (F * Q).map (Int.castRingHom ℚ) := by
-  obtain ⟨c,Q,hc,hQ⟩ := h P hP
-  exact ⟨c,Q,hc,(map_clear (toRat p) hQ).symm⟩
 
 theorem FactorsAt.reduce {a F} (h : FactorsAt p a F) {P : Polynomial (pIntSubring p)} (hP : (P.map (toComplex p)).eval a = 0)
     {S : Type*} [CommRing S] (φ : pIntSubring p →+* S) :
@@ -1137,7 +1072,6 @@ theorem empty_case_contradiction (a : ℂ) (D1 D2 : Polynomial (pIntSubring p)) 
   rw [h] at hz
   have := natDegree_eq_zero_of_isUnit (isUnit_of_dvd_one hz)
   omega
-
 
 private theorem hensel_integer (F : Polynomial ℤ) (r : ZMod p)
     (hr : (F.map (Int.castRingHom (ZMod p))).eval r = 0)
@@ -1245,7 +1179,6 @@ theorem rank_six_rigidity_contradiction (L : ℕ) (hL : 1 ≤ L) (Δ : Fin 6 →
     exact Matrix.mulVec_injective_of_isUnit (J.isUnit_iff_isUnit_det.2 (isUnit_iff_ne_zero.2 hJ))
       (by simpa using h)
 
-
 noncomputable abbrev atPoint {R S : Type*} [CommRing R] [CommRing S] (φ : R →+* S) (x : S) :
     Polynomial R →+* S := (evalRingHom x).comp (mapRingHom φ)
 
@@ -1279,13 +1212,12 @@ private theorem cramer_coordinate {R S : Type*} [CommRing R] [CommRing S] {m n :
 
 /-- Clearing a power of the common denominator gives the same numerator for
 both evaluations. Its vanishing therefore transfers to the second ring. -/
-private theorem transfer_fractions {R B K S ι : Type*} [CommRing R] [CommRing B]
+private noncomputable def verified_transfer_fractions {R B K S ι : Type*} [CommRing R] [CommRing B]
     [CommRing K] [CommRing S] (f : B →+* K) (g : B →+* S) (c : R →+* B)
     (L : B) (hL : IsUnit (g L)) (zeroTransfer : ∀ b, f b = 0 → g b = 0)
     (x : ι → K) (y : ι → S) (t : ι → B)
     (hx : ∀ i, f (t i) = f L * x i) (hy : ∀ i, g (t i) = g L * y i)
-    (P : MvPolynomial ι R) :
-    MvPolynomial.eval₂Hom (f.comp c) x P = 0 → MvPolynomial.eval₂Hom (g.comp c) y P = 0 := by
+    (P : MvPolynomial ι R) : PLift (MvPolynomial.eval₂Hom (f.comp c) x P = 0 → MvPolynomial.eval₂Hom (g.comp c) y P = 0) := ⟨by
   let F := MvPolynomial.eval₂Hom (f.comp c) x
   let G := MvPolynomial.eval₂Hom (g.comp c) y
   have clear (Q : MvPolynomial ι R) : ∃ (k : ℕ) (b : B),
@@ -1307,7 +1239,16 @@ private theorem transfer_fractions {R B K S ι : Type*} [CommRing R] [CommRing B
   have hz := zeroTransfer b hb
   apply (hL.pow k).mul_right_inj.mp
   rw [mul_zero]
-  exact hb'.symm.trans hz
+  exact hb'.symm.trans hz⟩
+
+private theorem transfer_fractions {R B K S ι : Type*} [CommRing R] [CommRing B]
+    [CommRing K] [CommRing S] (f : B →+* K) (g : B →+* S) (c : R →+* B)
+    (L : B) (hL : IsUnit (g L)) (zeroTransfer : ∀ b, f b = 0 → g b = 0)
+    (x : ι → K) (y : ι → S) (t : ι → B)
+    (hx : ∀ i, f (t i) = f L * x i) (hy : ∀ i, g (t i) = g L * y i)
+    (P : MvPolynomial ι R) :
+    MvPolynomial.eval₂Hom (f.comp c) x P = 0 → MvPolynomial.eval₂Hom (g.comp c) y P = 0 :=
+  (verified_transfer_fractions f g c L hL zeroTransfer x y t hx hy P).down
 
 private theorem unit_of_reduction {e : ℕ} (he : 1 ≤ e) (x : ZMod (p^e))
     (h : ZMod.castHom (dvd_pow_self p (by omega : e ≠ 0)) (ZMod p) x ≠ 0) :
@@ -1402,49 +1343,8 @@ open scoped BigOperators
 open Matrix
 
 def splitPair (n : ℕ) : ℕ × ℕ :=
-  match n with
-  | 6 => (2, 3)
-  | 10 => (2, 5)
-  | 12 => (4, 3)
-  | 14 => (2, 7)
-  | 15 => (3, 5)
-  | 18 => (2, 9)
-  | 20 => (4, 5)
-  | 21 => (3, 7)
-  | 22 => (2, 11)
-  | 24 => (8, 3)
-  | 26 => (2, 13)
-  | 28 => (4, 7)
-  | 30 => (2, 15)
-  | 33 => (3, 11)
-  | 34 => (2, 17)
-  | 35 => (5, 7)
-  | 36 => (4, 9)
-  | 38 => (2, 19)
-  | 39 => (3, 13)
-  | 40 => (8, 5)
-  | 42 => (2, 21)
-  | 44 => (4, 11)
-  | 45 => (9, 5)
-  | 46 => (2, 23)
-  | 48 => (16, 3)
-  | 50 => (2, 25)
-  | 51 => (3, 17)
-  | 52 => (4, 13)
-  | 54 => (2, 27)
-  | 55 => (5, 11)
-  | 56 => (8, 7)
-  | 57 => (3, 19)
-  | 58 => (2, 29)
-  | 60 => (4, 15)
-  | 62 => (2, 31)
-  | 63 => (9, 7)
-  | 65 => (5, 13)
-  | 66 => (2, 33)
-  | 68 => (4, 17)
-  | 69 => (3, 23)
-  | 70 => (2, 35)
-  | _ => (n, 1)
+  let m := (0x864008a048804008682880418810009240080818804288600080400808008640080018804008000080000000 >>> (5*n)) % 32
+  if m=0 then (n,1) else (m,n/m)
 
 theorem splitPair_spec (n : ℕ) (hn : n ≤ 70) (hs : 1 < (splitPair n).2) :
     0 < (splitPair n).1 ∧ 0 < (splitPair n).2 ∧
@@ -1677,6 +1577,68 @@ def Block.Shape (q : Block) : Prop :=
   (∀ j, q.rows j ≤ q.hi ∧ 1 < (splitPair (q.rows j)).2 ∧
     (splitPair (q.rows j)).1 ≤ q.lo ∧ (splitPair (q.rows j)).2 ≤ q.lo)
 
+def shapeOK (q : Block) := decide (
+  q.hi ≤ 70 ∧
+  (∀ j, q.lo < q.holes j ∧ q.holes j ≠ 7 ∧ (splitPair (q.holes j)).2 = 1) ∧
+  (∀ i j, q.holes i = q.holes j → i = j) ∧
+  (∀ t : Fin (q.hi-q.lo), let i := q.lo+1+t.val; i ≠ 7 →
+    (∃ j, q.holes j = i) ∨ (1 < (splitPair i).2 ∧ (splitPair i).1 ≤ q.lo ∧ (splitPair i).2 ≤ q.lo)) ∧
+  (∀ j, q.rows j ≤ q.hi ∧ 1 < (splitPair (q.rows j)).2 ∧
+    (splitPair (q.rows j)).1 ≤ q.lo ∧ (splitPair (q.rows j)).2 ≤ q.lo))
+
+theorem shapeOK_sound (q : Block) (hc : shapeOK q) : q.Shape := by
+  obtain ⟨hl,hh,hi,hb,hr⟩ := of_decide_eq_true hc
+  refine ⟨hl,hh,hi,?_,hr⟩
+  intro i h gt
+  let t : Fin (q.hi-q.lo) := ⟨i.val-(q.lo+1),by have := i.isLt; omega⟩
+  have E : q.lo + 1 + t.val = i.val := by dsimp [t]; omega
+  have H := hb t
+  change _ ≠ 7 → _ at H
+  rw [E] at H
+  exact H gt
+
+set_option maxRecDepth 8192 in
+private def shapeData : PLift (schedule.all shapeOK = true) := ⟨by decide +kernel⟩
+
+theorem shapeAt (i : Fin schedule.length) : schedule[i.val].Shape :=
+  shapeOK_sound _ (List.all_eq_true.mp shapeData.down _ (List.getElem_mem ..))
+
+theorem shape_unitBlock_5 : (unitBlock 5).Shape := shapeAt ⟨0,by decide⟩
+theorem shape_skipBlock_7 : (skipBlock 7).Shape := shapeAt ⟨1,by decide⟩
+theorem shape_block1 : (block1).Shape := shapeAt ⟨2,by decide⟩
+theorem shape_block2 : (block2).Shape := shapeAt ⟨3,by decide⟩
+theorem shape_unitBlock_23 : (unitBlock 23).Shape := shapeAt ⟨4,by decide⟩
+theorem shape_unitBlock_25 : (unitBlock 25).Shape := shapeAt ⟨5,by decide⟩
+theorem shape_unitBlock_27 : (unitBlock 27).Shape := shapeAt ⟨6,by decide⟩
+theorem shape_unitBlock_29 : (unitBlock 29).Shape := shapeAt ⟨7,by decide⟩
+theorem shape_block3 : (block3).Shape := shapeAt ⟨8,by decide⟩
+theorem shape_skipBlock_35 : (skipBlock 35).Shape := shapeAt ⟨9,by decide⟩
+theorem shape_skipBlock_36 : (skipBlock 36).Shape := shapeAt ⟨10,by decide⟩
+theorem shape_unitBlock_37 : (unitBlock 37).Shape := shapeAt ⟨11,by decide⟩
+theorem shape_skipBlock_39 : (skipBlock 39).Shape := shapeAt ⟨12,by decide⟩
+theorem shape_skipBlock_40 : (skipBlock 40).Shape := shapeAt ⟨13,by decide⟩
+theorem shape_unitBlock_41 : (unitBlock 41).Shape := shapeAt ⟨14,by decide⟩
+theorem shape_unitBlock_43 : (unitBlock 43).Shape := shapeAt ⟨15,by decide⟩
+theorem shape_skipBlock_45 : (skipBlock 45).Shape := shapeAt ⟨16,by decide⟩
+theorem shape_skipBlock_46 : (skipBlock 46).Shape := shapeAt ⟨17,by decide⟩
+theorem shape_unitBlock_47 : (unitBlock 47).Shape := shapeAt ⟨18,by decide⟩
+theorem shape_unitBlock_49 : (unitBlock 49).Shape := shapeAt ⟨19,by decide⟩
+theorem shape_skipBlock_51 : (skipBlock 51).Shape := shapeAt ⟨20,by decide⟩
+theorem shape_skipBlock_52 : (skipBlock 52).Shape := shapeAt ⟨21,by decide⟩
+theorem shape_unitBlock_53 : (unitBlock 53).Shape := shapeAt ⟨22,by decide⟩
+theorem shape_skipBlock_55 : (skipBlock 55).Shape := shapeAt ⟨23,by decide⟩
+theorem shape_skipBlock_56 : (skipBlock 56).Shape := shapeAt ⟨24,by decide⟩
+theorem shape_skipBlock_57 : (skipBlock 57).Shape := shapeAt ⟨25,by decide⟩
+theorem shape_skipBlock_58 : (skipBlock 58).Shape := shapeAt ⟨26,by decide⟩
+theorem shape_unitBlock_59 : (unitBlock 59).Shape := shapeAt ⟨27,by decide⟩
+theorem shape_unitBlock_61 : (unitBlock 61).Shape := shapeAt ⟨28,by decide⟩
+theorem shape_skipBlock_63 : (skipBlock 63).Shape := shapeAt ⟨29,by decide⟩
+theorem shape_unitBlock_64 : (unitBlock 64).Shape := shapeAt ⟨30,by decide⟩
+theorem shape_skipBlock_66 : (skipBlock 66).Shape := shapeAt ⟨31,by decide⟩
+theorem shape_unitBlock_67 : (unitBlock 67).Shape := shapeAt ⟨32,by decide⟩
+theorem shape_skipBlock_69 : (skipBlock 69).Shape := shapeAt ⟨33,by decide⟩
+theorem shape_skipBlock_70 : (skipBlock 70).Shape := shapeAt ⟨34,by decide⟩
+
 theorem conv_congr {f g : ℕ → R} (y : ℕ → R) {n : ℕ}
     (h : ∀ i < n, f i = g i) : convolution y f n = convolution y g n := by
   apply Finset.sum_congr rfl
@@ -1787,67 +1749,65 @@ private theorem skip_inverse (y : ℕ → R) (a b c : R) (i : ℕ) :
   rw [one_mul]
   exact Matrix.det_fin_zero
 
-theorem runElim_sound (lam : ℂ) (y b : ℕ → ℂ) (i₁ i₂ i₃ : ℂ)
+theorem runElim_finite (lam : R) (y b : ℕ → R) (i₁ i₂ i₃ : R)
     (h₀ : b 0 = 0) (h₁ : b 1 = 1)
-    (bm : ∀ m n, 0 < m → 0 < n → Nat.Coprime m n → b (m*n) = b m * b n)
-    (cm : let c := fun n => b n + lam * ∑ i ∈ Finset.Ico 1 n, y i * b (n-i)
-          c 1 = 1 ∧ ∀ m n, 0 < m → 0 < n → Nat.Coprime m n → c (m*n) = c m * c n)
-    (hlam : lam ≠ 0) (hy : y 1 = 1) (hI₁ : i₁ * detBlock1 y = 1)
+    (hm : ∀ n ≤ 70, 1 < (splitPair n).2 → b n = b (splitPair n).1 * b (splitPair n).2)
+    (he : ∀ n ≤ 70, 1 < (splitPair n).2 → equation lam y b n = 0)
+    (hy : y 1 = 1) (hI₁ : i₁ * detBlock1 y = 1)
     (hI₂ : i₂ * detBlock2 y = 1) (hI₃ : i₃ * detBlock3 y = 1) :
     let e := runElim lam y i₁ i₂ i₃ (b 2) (b 3) (b 4) (b 7)
     (∀ i ≤ 70, b i = e.bVal i) ∧ (∀ n ∈ freeIndices, e.freeEq n = 0) := by
-  obtain ⟨hm,he⟩ := reduction hlam y b bm cm.2
   have t₀ : Agrees b (initial (b 2) (b 3) (b 4) (b 7)) 4 := by
     intro i hi
     rcases hi with hi | rfl
     · interval_cases i <;> simp [initial, h₀, h₁]
     · rfl
-  have next (q : Block) (s : q.Shape) {old : ℕ → ℂ} (h : Agrees b old q.lo)
+  have next (q : Block) (s : q.Shape) {old : ℕ → R} (h : Agrees b old q.lo)
       (u : q.inverse i₁ i₂ i₃ * (q.mat y).det = 1) :=
     q.step_sound s lam y b old i₁ i₂ i₃ h hm he u
-  have t1 := next (unitBlock 5) (by unfold Block.Shape; decide) t₀ (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t2 := next (skipBlock 7) (by unfold Block.Shape; decide) t1 (skip_inverse y i₁ i₂ i₃ _)
-  have t3 := next (block1) (by unfold Block.Shape; decide) t2 (by change i₁ * (block1.mat y).det = 1; simpa only [detBlock1, detEval_eq] using hI₁)
-  have t4 := next (block2) (by unfold Block.Shape; decide) t3 (by change i₂ * (block2.mat y).det = 1; simpa only [detBlock2, detEval_eq] using hI₂)
-  have t5 := next (unitBlock 23) (by unfold Block.Shape; decide) t4 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t6 := next (unitBlock 25) (by unfold Block.Shape; decide) t5 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t7 := next (unitBlock 27) (by unfold Block.Shape; decide) t6 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t8 := next (unitBlock 29) (by unfold Block.Shape; decide) t7 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t9 := next (block3) (by unfold Block.Shape; decide) t8 (by change i₃ * (block3.mat y).det = 1; simpa only [detBlock3, detEval_eq] using hI₃)
-  have t10 := next (skipBlock 35) (by unfold Block.Shape; decide) t9 (skip_inverse y i₁ i₂ i₃ _)
-  have t11 := next (skipBlock 36) (by unfold Block.Shape; decide) t10 (skip_inverse y i₁ i₂ i₃ _)
-  have t12 := next (unitBlock 37) (by unfold Block.Shape; decide) t11 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t13 := next (skipBlock 39) (by unfold Block.Shape; decide) t12 (skip_inverse y i₁ i₂ i₃ _)
-  have t14 := next (skipBlock 40) (by unfold Block.Shape; decide) t13 (skip_inverse y i₁ i₂ i₃ _)
-  have t15 := next (unitBlock 41) (by unfold Block.Shape; decide) t14 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t16 := next (unitBlock 43) (by unfold Block.Shape; decide) t15 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t17 := next (skipBlock 45) (by unfold Block.Shape; decide) t16 (skip_inverse y i₁ i₂ i₃ _)
-  have t18 := next (skipBlock 46) (by unfold Block.Shape; decide) t17 (skip_inverse y i₁ i₂ i₃ _)
-  have t19 := next (unitBlock 47) (by unfold Block.Shape; decide) t18 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t20 := next (unitBlock 49) (by unfold Block.Shape; decide) t19 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t21 := next (skipBlock 51) (by unfold Block.Shape; decide) t20 (skip_inverse y i₁ i₂ i₃ _)
-  have t22 := next (skipBlock 52) (by unfold Block.Shape; decide) t21 (skip_inverse y i₁ i₂ i₃ _)
-  have t23 := next (unitBlock 53) (by unfold Block.Shape; decide) t22 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t24 := next (skipBlock 55) (by unfold Block.Shape; decide) t23 (skip_inverse y i₁ i₂ i₃ _)
-  have t25 := next (skipBlock 56) (by unfold Block.Shape; decide) t24 (skip_inverse y i₁ i₂ i₃ _)
-  have t26 := next (skipBlock 57) (by unfold Block.Shape; decide) t25 (skip_inverse y i₁ i₂ i₃ _)
-  have t27 := next (skipBlock 58) (by unfold Block.Shape; decide) t26 (skip_inverse y i₁ i₂ i₃ _)
-  have t28 := next (unitBlock 59) (by unfold Block.Shape; decide) t27 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t29 := next (unitBlock 61) (by unfold Block.Shape; decide) t28 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t30 := next (skipBlock 63) (by unfold Block.Shape; decide) t29 (skip_inverse y i₁ i₂ i₃ _)
-  have t31 := next (unitBlock 64) (by unfold Block.Shape; decide) t30 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t32 := next (skipBlock 66) (by unfold Block.Shape; decide) t31 (skip_inverse y i₁ i₂ i₃ _)
-  have t33 := next (unitBlock 67) (by unfold Block.Shape; decide) t32 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t34 := next (skipBlock 69) (by unfold Block.Shape; decide) t33 (skip_inverse y i₁ i₂ i₃ _)
-  have t35 := next (skipBlock 70) (by unfold Block.Shape; decide) t34 (skip_inverse y i₁ i₂ i₃ _)
+  have t1 := next (unitBlock 5) shape_unitBlock_5 t₀ (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t2 := next (skipBlock 7) shape_skipBlock_7 t1 (skip_inverse y i₁ i₂ i₃ _)
+  have t3 := next (block1) shape_block1 t2 (by change i₁ * (block1.mat y).det = 1; simpa only [detBlock1, detEval_eq] using hI₁)
+  have t4 := next (block2) shape_block2 t3 (by change i₂ * (block2.mat y).det = 1; simpa only [detBlock2, detEval_eq] using hI₂)
+  have t5 := next (unitBlock 23) shape_unitBlock_23 t4 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t6 := next (unitBlock 25) shape_unitBlock_25 t5 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t7 := next (unitBlock 27) shape_unitBlock_27 t6 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t8 := next (unitBlock 29) shape_unitBlock_29 t7 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t9 := next (block3) shape_block3 t8 (by change i₃ * (block3.mat y).det = 1; simpa only [detBlock3, detEval_eq] using hI₃)
+  have t10 := next (skipBlock 35) shape_skipBlock_35 t9 (skip_inverse y i₁ i₂ i₃ _)
+  have t11 := next (skipBlock 36) shape_skipBlock_36 t10 (skip_inverse y i₁ i₂ i₃ _)
+  have t12 := next (unitBlock 37) shape_unitBlock_37 t11 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t13 := next (skipBlock 39) shape_skipBlock_39 t12 (skip_inverse y i₁ i₂ i₃ _)
+  have t14 := next (skipBlock 40) shape_skipBlock_40 t13 (skip_inverse y i₁ i₂ i₃ _)
+  have t15 := next (unitBlock 41) shape_unitBlock_41 t14 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t16 := next (unitBlock 43) shape_unitBlock_43 t15 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t17 := next (skipBlock 45) shape_skipBlock_45 t16 (skip_inverse y i₁ i₂ i₃ _)
+  have t18 := next (skipBlock 46) shape_skipBlock_46 t17 (skip_inverse y i₁ i₂ i₃ _)
+  have t19 := next (unitBlock 47) shape_unitBlock_47 t18 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t20 := next (unitBlock 49) shape_unitBlock_49 t19 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t21 := next (skipBlock 51) shape_skipBlock_51 t20 (skip_inverse y i₁ i₂ i₃ _)
+  have t22 := next (skipBlock 52) shape_skipBlock_52 t21 (skip_inverse y i₁ i₂ i₃ _)
+  have t23 := next (unitBlock 53) shape_unitBlock_53 t22 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t24 := next (skipBlock 55) shape_skipBlock_55 t23 (skip_inverse y i₁ i₂ i₃ _)
+  have t25 := next (skipBlock 56) shape_skipBlock_56 t24 (skip_inverse y i₁ i₂ i₃ _)
+  have t26 := next (skipBlock 57) shape_skipBlock_57 t25 (skip_inverse y i₁ i₂ i₃ _)
+  have t27 := next (skipBlock 58) shape_skipBlock_58 t26 (skip_inverse y i₁ i₂ i₃ _)
+  have t28 := next (unitBlock 59) shape_unitBlock_59 t27 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t29 := next (unitBlock 61) shape_unitBlock_61 t28 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t30 := next (skipBlock 63) shape_skipBlock_63 t29 (skip_inverse y i₁ i₂ i₃ _)
+  have t31 := next (unitBlock 64) shape_unitBlock_64 t30 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t32 := next (skipBlock 66) shape_skipBlock_66 t31 (skip_inverse y i₁ i₂ i₃ _)
+  have t33 := next (unitBlock 67) shape_unitBlock_67 t32 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t34 := next (skipBlock 69) shape_skipBlock_69 t33 (skip_inverse y i₁ i₂ i₃ _)
+  have t35 := next (skipBlock 70) shape_skipBlock_70 t34 (skip_inverse y i₁ i₂ i₃ _)
   let e := runElim lam y i₁ i₂ i₃ (b 2) (b 3) (b 4) (b 7)
   have hv : Agrees b e.bVal 70 := by
-    simp only [e, runElim, resultOfValues, computeValues, evalFold_eq, cache_read]
+    simp only [e, runElim_eq]
     exact t35
   constructor
   · exact fun i hi => (hv i (Or.inl hi)).symm
   · intro n hn
-    have checks : ∀ n ∈ freeIndices, n ≤ 70 ∧ 1 < (splitPair n).2 := by decide
+    have checks : ∀ n ∈ freeIndices, n ≤ 70 ∧ 1 < (splitPair n).2 := by decide +kernel
     obtain ⟨hₙ,hs⟩ := checks n hn
     obtain ⟨hp,hq,hmul,_⟩ := splitPair_spec n hₙ hs
     have hp' : (splitPair n).1 ≤ 70 := le_trans (Nat.le_mul_of_pos_right _ hq) (hmul.le.trans hₙ)
@@ -1859,12 +1819,20 @@ theorem runElim_sound (lam : ℂ) (y b : ℕ → ℂ) (i₁ i₂ i₃ : ℂ)
     simp only [equation, hc n hₙ, hc _ hp', hc _ hq', hv _ (Or.inl hp'), hv _ (Or.inl hq')]
     exact he n hₙ hs
 
+theorem runElim_sound (lam : ℂ) (y b : ℕ → ℂ) (i₁ i₂ i₃ : ℂ)
+    (h₀ : b 0 = 0) (h₁ : b 1 = 1)
+    (bm : ∀ m n, 0 < m → 0 < n → Nat.Coprime m n → b (m*n) = b m * b n)
+    (cm : let c := fun n => b n + lam * ∑ i ∈ Finset.Ico 1 n, y i * b (n-i)
+          c 1 = 1 ∧ ∀ m n, 0 < m → 0 < n → Nat.Coprime m n → c (m*n) = c m * c n)
+    (hlam : lam ≠ 0) (hy : y 1 = 1) (hI₁ : i₁ * detBlock1 y = 1)
+    (hI₂ : i₂ * detBlock2 y = 1) (hI₃ : i₃ * detBlock3 y = 1) :
+    let e := runElim lam y i₁ i₂ i₃ (b 2) (b 3) (b 4) (b 7)
+    (∀ i ≤ 70, b i = e.bVal i) ∧ (∀ n ∈ freeIndices, e.freeEq n = 0) := by
+  obtain ⟨hm,he⟩ := reduction hlam y b bm cm.2
+  exact runElim_finite lam y b i₁ i₂ i₃ h₀ h₁ hm he hy hI₁ hI₂ hI₃
+
 abbrev PolyBCD (R : Type*) [CommRing R] := MvPolynomial (Fin 3) (Polynomial R)
 noncomputable def scalar : R →+* PolyBCD R := MvPolynomial.C.comp Polynomial.C
-
-def columnPowers : Fin 16 → ℕ × ℕ × ℕ :=
-  ![(0,0,0),(0,0,1),(0,0,2),(0,1,0),(0,1,1),(0,2,0),(0,3,0),(1,0,0),
-    (1,0,1),(1,1,0),(1,1,1),(1,2,0),(2,0,0),(2,0,1),(2,1,0),(3,0,0)]
 
 noncomputable def columnIndex (j : Fin 16) : Fin 3 →₀ ℕ :=
   Finsupp.equivFunOnFinite.symm ![(columnPowers j).1,(columnPowers j).2.1,(columnPowers j).2.2]
@@ -2004,6 +1972,25 @@ def Block.WeightCheck (q : Block) : Prop :=
   (∀ i : Fin (q.hi+1), q.baseWeight i ≤ coordWeight i) ∧
   (∀ j k, eqWeight q.baseWeight (q.rows j) ≤ coordWeight (q.holes k))
 
+def weightOK (q : Block) :=
+  (List.finRange (q.hi-q.lo)).all (fun t =>
+    let i := q.lo+1+t.val
+    decide (q.baseWeight i ≤ coordWeight i)) &&
+  (List.finRange q.size).all (fun j => (List.finRange q.size).all fun k =>
+    decide (eqWeight q.baseWeight (q.rows j) ≤ coordWeight (q.holes k)))
+
+theorem weightOK_sound (q : Block) (hc : weightOK q) : q.WeightCheck := by
+  simp only [weightOK,Bool.and_eq_true] at hc
+  constructor
+  · intro i
+    by_cases h : i.val ≤ q.lo
+    · simp [Block.baseWeight,h]
+    · let t : Fin (q.hi-q.lo) := ⟨i.val-(q.lo+1),by have := i.isLt; omega⟩
+      have E : q.lo+1+t.val = i.val := by dsimp [t]; omega
+      exact E ▸ (of_decide_eq_true (List.all_eq_true.mp hc.1 t (List.mem_finRange t)))
+  · intro j k
+    exact of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp hc.2 j (List.mem_finRange _)) k (List.mem_finRange _))
+
 def FitsState (b : ℕ → PolyBCD R) (n : ℕ) :=
   ∀ i, i ≤ n ∨ i = 7 → Fits (coordWeight i) (b i)
 
@@ -2089,53 +2076,55 @@ private theorem fits_initial : FitsState
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8192 in
-theorem fits_result (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) :
-    FitsState (polyResult lam y i₁ i₂ i₃).bVal 70 := by
+private noncomputable def verified_fits_result (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) : PLift (FitsState (polyResult lam y i₁ i₂ i₃).bVal 70) := ⟨by
   have next (q : Block) (s : q.Shape) (c : q.WeightCheck) {old : ℕ → PolyBCD R}
       (h : FitsState old q.lo) := fits_step q s c lam y i₁ i₂ i₃ old h
-  have t1 := next (unitBlock 5) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) (fits_initial (R := R))
-  have t2 := next (skipBlock 7) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t1
-  have t3 := next (block1) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t2
-  have t4 := next (block2) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t3
-  have t5 := next (unitBlock 23) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t4
-  have t6 := next (unitBlock 25) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t5
-  have t7 := next (unitBlock 27) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t6
-  have t8 := next (unitBlock 29) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t7
-  have t9 := next (block3) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t8
-  have t10 := next (skipBlock 35) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t9
-  have t11 := next (skipBlock 36) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t10
-  have t12 := next (unitBlock 37) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t11
-  have t13 := next (skipBlock 39) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t12
-  have t14 := next (skipBlock 40) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t13
-  have t15 := next (unitBlock 41) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t14
-  have t16 := next (unitBlock 43) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t15
-  have t17 := next (skipBlock 45) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t16
-  have t18 := next (skipBlock 46) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t17
-  have t19 := next (unitBlock 47) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t18
-  have t20 := next (unitBlock 49) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t19
-  have t21 := next (skipBlock 51) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t20
-  have t22 := next (skipBlock 52) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t21
-  have t23 := next (unitBlock 53) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t22
-  have t24 := next (skipBlock 55) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t23
-  have t25 := next (skipBlock 56) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t24
-  have t26 := next (skipBlock 57) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t25
-  have t27 := next (skipBlock 58) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t26
-  have t28 := next (unitBlock 59) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t27
-  have t29 := next (unitBlock 61) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t28
-  have t30 := next (skipBlock 63) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t29
-  have t31 := next (unitBlock 64) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t30
-  have t32 := next (skipBlock 66) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t31
-  have t33 := next (unitBlock 67) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t32
-  have t34 := next (skipBlock 69) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t33
-  have t35 := next (skipBlock 70) (by unfold Block.Shape; decide) (by unfold Block.WeightCheck; decide) t34
+  have t1 := next (unitBlock 5) shape_unitBlock_5 (weightOK_sound _ (by decide +kernel)) (fits_initial (R := R))
+  have t2 := next (skipBlock 7) shape_skipBlock_7 (weightOK_sound _ (by decide +kernel)) t1
+  have t3 := next (block1) shape_block1 (weightOK_sound _ (by decide +kernel)) t2
+  have t4 := next (block2) shape_block2 (weightOK_sound _ (by decide +kernel)) t3
+  have t5 := next (unitBlock 23) shape_unitBlock_23 (weightOK_sound _ (by decide +kernel)) t4
+  have t6 := next (unitBlock 25) shape_unitBlock_25 (weightOK_sound _ (by decide +kernel)) t5
+  have t7 := next (unitBlock 27) shape_unitBlock_27 (weightOK_sound _ (by decide +kernel)) t6
+  have t8 := next (unitBlock 29) shape_unitBlock_29 (weightOK_sound _ (by decide +kernel)) t7
+  have t9 := next (block3) shape_block3 (weightOK_sound _ (by decide +kernel)) t8
+  have t10 := next (skipBlock 35) shape_skipBlock_35 (weightOK_sound _ (by decide +kernel)) t9
+  have t11 := next (skipBlock 36) shape_skipBlock_36 (weightOK_sound _ (by decide +kernel)) t10
+  have t12 := next (unitBlock 37) shape_unitBlock_37 (weightOK_sound _ (by decide +kernel)) t11
+  have t13 := next (skipBlock 39) shape_skipBlock_39 (weightOK_sound _ (by decide +kernel)) t12
+  have t14 := next (skipBlock 40) shape_skipBlock_40 (weightOK_sound _ (by decide +kernel)) t13
+  have t15 := next (unitBlock 41) shape_unitBlock_41 (weightOK_sound _ (by decide +kernel)) t14
+  have t16 := next (unitBlock 43) shape_unitBlock_43 (weightOK_sound _ (by decide +kernel)) t15
+  have t17 := next (skipBlock 45) shape_skipBlock_45 (weightOK_sound _ (by decide +kernel)) t16
+  have t18 := next (skipBlock 46) shape_skipBlock_46 (weightOK_sound _ (by decide +kernel)) t17
+  have t19 := next (unitBlock 47) shape_unitBlock_47 (weightOK_sound _ (by decide +kernel)) t18
+  have t20 := next (unitBlock 49) shape_unitBlock_49 (weightOK_sound _ (by decide +kernel)) t19
+  have t21 := next (skipBlock 51) shape_skipBlock_51 (weightOK_sound _ (by decide +kernel)) t20
+  have t22 := next (skipBlock 52) shape_skipBlock_52 (weightOK_sound _ (by decide +kernel)) t21
+  have t23 := next (unitBlock 53) shape_unitBlock_53 (weightOK_sound _ (by decide +kernel)) t22
+  have t24 := next (skipBlock 55) shape_skipBlock_55 (weightOK_sound _ (by decide +kernel)) t23
+  have t25 := next (skipBlock 56) shape_skipBlock_56 (weightOK_sound _ (by decide +kernel)) t24
+  have t26 := next (skipBlock 57) shape_skipBlock_57 (weightOK_sound _ (by decide +kernel)) t25
+  have t27 := next (skipBlock 58) shape_skipBlock_58 (weightOK_sound _ (by decide +kernel)) t26
+  have t28 := next (unitBlock 59) shape_unitBlock_59 (weightOK_sound _ (by decide +kernel)) t27
+  have t29 := next (unitBlock 61) shape_unitBlock_61 (weightOK_sound _ (by decide +kernel)) t28
+  have t30 := next (skipBlock 63) shape_skipBlock_63 (weightOK_sound _ (by decide +kernel)) t29
+  have t31 := next (unitBlock 64) shape_unitBlock_64 (weightOK_sound _ (by decide +kernel)) t30
+  have t32 := next (skipBlock 66) shape_skipBlock_66 (weightOK_sound _ (by decide +kernel)) t31
+  have t33 := next (unitBlock 67) shape_unitBlock_67 (weightOK_sound _ (by decide +kernel)) t32
+  have t34 := next (skipBlock 69) shape_skipBlock_69 (weightOK_sound _ (by decide +kernel)) t33
+  have t35 := next (skipBlock 70) shape_skipBlock_70 (weightOK_sound _ (by decide +kernel)) t34
   simp only [polyResult, runElim, resultOfValues, computeValues, evalFold_eq, cache_read]
-  exact t35
+  exact t35⟩
+
+theorem fits_result (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) :
+    FitsState (polyResult lam y i₁ i₂ i₃).bVal 70 :=
+  (verified_fits_result lam y i₁ i₂ i₃).down
 
 def factorWeight (i : Fin 19) : ℕ := if i=1 then 7 else if i=2 then 6 else 0
 
 set_option maxRecDepth 8192 in
-theorem fits_row (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) (i : Fin 19) :
-    Fits 23 (polyRow lam y i₁ i₂ i₃ i) := by
+private noncomputable def verified_fits_row (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) (i : Fin 19) : PLift (Fits 23 (polyRow lam y i₁ i₂ i₃ i)) := ⟨by
   have check : ∀ i : Fin 19, rowNumber i ≤ 70 ∧ (splitPair (rowNumber i)).1 ≤ 70 ∧
       (splitPair (rowNumber i)).2 ≤ 70 ∧ factorWeight i + eqWeight coordWeight (rowNumber i) ≤ 23 := by decide
   obtain ⟨hn,hm,hs,hle⟩ := check i
@@ -2148,10 +2137,14 @@ theorem fits_row (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) (i : Fin 19) :
       · simpa only [map_one] using (fits_C (1 : Polynomial R))
   rw [polyRow_eq]
   exact (hf.mul (fits_equation scalar (fun t => fits_C _) lam y (polyResult lam y i₁ i₂ i₃).bVal coordWeight 70 _ hn hm hs
-    (fun j hj => fits_result lam y i₁ i₂ i₃ j (Or.inl hj)))).mono hle
+    (fun j hj => fits_result lam y i₁ i₂ i₃ j (Or.inl hj)))).mono hle⟩
+
+theorem fits_row (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) (i : Fin 19) :
+    Fits 23 (polyRow lam y i₁ i₂ i₃ i) :=
+  (verified_fits_row lam y i₁ i₂ i₃ i).down
 
 theorem columnIndex_injective : Function.Injective columnIndex := by
-  have h : ∀ i j : Fin 16, columnPowers i = columnPowers j → i = j := by decide
+  have h : ∀ i j : Fin 16, columnPowers i = columnPowers j → i = j := by decide +kernel
   intro i j hij
   apply h
   have h₀ := DFunLike.congr_fun hij 0
@@ -2289,23 +2282,11 @@ theorem det_sheared (M : Square K) (u v : K) :
 
 def shift (j : Fin 16) : ℤ := if j=9 ∨ j=10 ∨ j=11 then 1 else 0
 
-def minorRows : Fin 4 → Fin 16 → Fin 19 := ![
-![0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
-  ![0,1,2,3,4,5,6,7,8,9,10,11,12,13,15,16],
-  ![0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,18],
-  ![0,2,3,4,5,6,7,8,11,12,13,14,15,16,17,18]]
+def minorRows (k : Fin 4) (i : Fin 16) : Fin 19 := Fin.ofNat 19 ((0x9460f7358b41cc520c4093dcd62d4941cc520c4083dac5a928398a4188207b9ac5a928398a418820 >>> (5*(16*k.val+i.val))) % 32)
 
-def rowPotential : Fin 4 → Fin 16 → ℤ := ![
-  ![-3,0,-1,-2,-2,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,-1],
-  ![-3,0,-1,-2,-2,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,-1],
-  ![-3,-1,-2,-2,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,-1,0],
-  ![-2,0,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0]]
+def rowPotential (k : Fin 4) (i : Fin 16) : ℤ := (((0x6db6db492499692492249250492491249298492491249298 >>> (3*(16*k.val+i.val))) % 8) : ℤ) - 3
 
-def colPotential : Fin 4 → Fin 16 → ℤ := ![
-  ![7,5,2,5,3,3,0,5,3,3,0,1,4,1,2,2],
-  ![7,5,2,5,3,3,0,5,3,3,0,1,4,1,2,2],
-  ![7,5,2,5,3,3,0,5,3,3,0,1,4,1,2,2],
-  ![6,4,1,4,2,2,0,4,2,2,0,0,3,0,1,1]]
+def colPotential (k : Fin 4) (i : Fin 16) : ℤ := (((0x1103002240224146221410335033525722141033503352572214103350335257 >>> (4*(16*k.val+i.val))) % 16) : ℤ) - 0
 
 def minorBound : Fin 4 → ℕ := ![23,23,23,24]
 
@@ -2339,24 +2320,6 @@ open scoped BigOperators
 open Matrix
 variable {R S : Type*} [CommRing R] [CommRing S]
 
-def rawPairs : Fin 16 → List (Fin 16 × Fin 16) := ![
-  [(0,0)],
-  [(0,1),(1,0)],
-  [(0,2),(1,1),(2,0)],
-  [(0,3),(3,0)],
-  [(0,4),(1,3),(3,1),(4,0)],
-  [(0,5),(3,3),(5,0)],
-  [(0,6),(3,5),(5,3),(6,0)],
-  [(0,7),(7,0)],
-  [(0,8),(1,7),(7,1),(8,0)],
-  [(0,9),(3,7),(7,3),(9,0)],
-  [(0,10),(1,9),(3,8),(4,7),(7,4),(8,3),(9,1),(10,0)],
-  [(0,11),(3,9),(5,7),(7,5),(9,3),(11,0)],
-  [(0,12),(7,7),(12,0)],
-  [(0,13),(1,12),(7,8),(8,7),(12,1),(13,0)],
-  [(0,14),(3,12),(7,9),(9,7),(12,3),(14,0)],
-  [(0,15),(7,12),(12,7),(15,0)]]
-
 private theorem column_add_iff (i j k : Fin 16) :
     columnIndex i + columnIndex j = columnIndex k ↔
     columnPowers i + columnPowers j = columnPowers k := by
@@ -2371,12 +2334,11 @@ private theorem column_add_iff (i j k : Fin 16) :
     · exact congrArg (fun p => p.2.1) h
     · exact congrArg (fun p => p.2.2) h
 
-theorem coeff_product (p q : PolyBCD R) (k : Fin 16) :
-    (p*q).coeff (columnIndex k) = ((rawPairs k).map (fun ij =>
-      p.coeff (columnIndex ij.1) * q.coeff (columnIndex ij.2))).sum := by
+private noncomputable def verified_coeff_product (p q : PolyBCD R) (k : Fin 16) : PLift ((p*q).coeff (columnIndex k) = ((rawPairs k).map (fun ij =>
+      p.coeff (columnIndex ij.1) * q.coeff (columnIndex ij.2))).sum) := ⟨by
   classical
-  have hn : ∀ k, (rawPairs k).Nodup := by decide
-  have hm : ∀ i j k, (i,j) ∈ rawPairs k ↔ columnPowers i + columnPowers j = columnPowers k := by decide
+  have hn := pairTable.property.1
+  have hm := pairTable.property.2
   have hweight (k) : weight (columnIndex k) ≤ 23 := by
     change 6*(columnPowers k).1 + 7*(columnPowers k).2.1 + 10*(columnPowers k).2.2 ≤ 23
     exact (by decide : ∀ j, 6*(columnPowers j).1 + 7*(columnPowers j).2.1 +
@@ -2400,7 +2362,12 @@ theorem coeff_product (p q : PolyBCD R) (k : Fin 16) :
     refine ⟨(i,j), List.mem_toFinset.mpr ((hm ..).mpr ((column_add_iff ..).mp ?_)), Prod.ext hi hj⟩
     simpa only [hi,hj] using ha
   · intros
-    rfl
+    rfl⟩
+
+theorem coeff_product (p q : PolyBCD R) (k : Fin 16) :
+    (p*q).coeff (columnIndex k) = ((rawPairs k).map (fun ij =>
+      p.coeff (columnIndex ij.1) * q.coeff (columnIndex ij.2))).sum :=
+  (verified_coeff_product p q k).down
 
 /-- Additional product terms for the five linear forms. A triple (t,i,j)
 contributes X to the power t times feature i of the first factor and feature j of the second.
@@ -2433,9 +2400,8 @@ theorem feature_raw (u v : R) (p : PolyBCD R) (j : Fin 16) :
     feature u v p (widen j) = p.coeff (columnIndex j) := by
   simp [feature, widen, j.isLt]
 
-theorem feature_product (u v : R) (p q : PolyBCD R) (k : Fin 21) (flip : Bool) :
-    feature u v (p*q) k = ((rules flip k).map (fun t =>
-      Polynomial.X^t.1 * feature u v p t.2.1 * feature u v q t.2.2)).sum := by
+private noncomputable def check_feature_product (u v : R) (p q : PolyBCD R) (k : Fin 21) (flip : Bool) : PLift (feature u v (p*q) k = ((rules flip k).map (fun t =>
+      Polynomial.X^t.1 * feature u v p t.2.1 * feature u v q t.2.2)).sum) := ⟨by
   by_cases hk : k.val < 16
   · simp only [feature, dif_pos hk, rules, List.map_map]
     rw [coeff_product]
@@ -2444,10 +2410,14 @@ theorem feature_product (u v : R) (p q : PolyBCD R) (k : Fin 21) (flip : Bool) :
     intro a _
     simp [widen, a.1.isLt, a.2.isLt]
   · have h : k = 16 ∨ k = 17 ∨ k = 18 ∨ k = 19 ∨ k = 20 := by
-      fin_cases k <;> first | decide | contradiction
+      omega
     rcases h with rfl | rfl | rfl | rfl | rfl <;> cases flip <;>
-      simp [feature, rules, extraRules, coeff_product, rawPairs,
-        Fin.reduceFinMk] <;> ring
+      simp [feature,rules,extraRules,coeff_product,rawPairs,Fin.reduceFinMk] <;> ring⟩
+
+theorem feature_product (u v : R) (p q : PolyBCD R) (k : Fin 21) (flip : Bool) :
+    feature u v (p*q) k = ((rules flip k).map (fun t =>
+      Polynomial.X^t.1 * feature u v p t.2.1 * feature u v q t.2.2)).sum := by
+  exact (check_feature_product u v p q k flip).down
 
 abbrev Profile := Fin 21 → ℕ
 def Short (n : ℕ) (p : Polynomial R) := p ≠ 0 → p.natDegree < n
@@ -2487,13 +2457,25 @@ theorem short_product {a b : ℕ} {p q : Polynomial R} (hp : Short a p) (hq : Sh
   unfold capMul
   split <;> omega
 
+private noncomputable def verified_feature_add (u v : R) (p q : PolyBCD R) (k) : PLift (feature u v (p+q) k = feature u v p k + feature u v q k) := ⟨by
+  by_cases hk : k.val < 16
+  · simp [feature,hk,MvPolynomial.coeff_add]
+  · have H : k=16 ∨ k=17 ∨ k=18 ∨ k=19 ∨ k=20 := by omega
+    rcases H with rfl|rfl|rfl|rfl|rfl <;> simp [feature, MvPolynomial.coeff_add] <;> ring⟩
+
 theorem feature_add (u v : R) (p q : PolyBCD R) (k) :
-    feature u v (p+q) k = feature u v p k + feature u v q k := by
-  fin_cases k <;> simp [feature, MvPolynomial.coeff_add] <;> ring
+    feature u v (p+q) k = feature u v p k + feature u v q k :=
+  (verified_feature_add u v p q k).down
+
+private noncomputable def verified_feature_scale (u v t : R) (p : PolyBCD R) (k) : PLift (feature u v (scalar t * p) k = Polynomial.C t * feature u v p k) := ⟨by
+  by_cases hk : k.val < 16
+  · simp [feature,hk,scalar,MvPolynomial.coeff_C_mul]
+  · have H : k=16 ∨ k=17 ∨ k=18 ∨ k=19 ∨ k=20 := by omega
+    rcases H with rfl|rfl|rfl|rfl|rfl <;> simp [feature, scalar, MvPolynomial.coeff_C_mul] <;> ring⟩
 
 theorem feature_scale (u v t : R) (p : PolyBCD R) (k) :
-    feature u v (scalar t * p) k = Polynomial.C t * feature u v p k := by
-  fin_cases k <;> simp [feature, scalar, MvPolynomial.coeff_C_mul] <;> ring
+    feature u v (scalar t * p) k = Polynomial.C t * feature u v p k :=
+  (verified_feature_scale u v t p k).down
 
 theorem feature_zero (u v : R) (k) : feature u v 0 k = 0 := by
   simpa using feature_scale u v 0 (0 : PolyBCD R) k
@@ -2560,45 +2542,11 @@ vanishes. A positive digit n allows degrees strictly below n. The least signific
 digit is slot zero. All bounds below are verified against the recurrence. -/
 def unpack (n : ℕ) (j : Fin 21) : ℕ := (n >>> (4*j.val)) % 16
 
-def coordProfile (i : ℕ) : Profile := unpack ((#[
-  0x0,0x1,0x2,0x10000000010000000,0x1000,
-  0x10000000010001003,0x20000000020000000,0x1120000000000000010,0x1120001001030002024,0x1120001001030002024,
-  0x20000000020002004,0x1120001001030002024,0x2200000001000000000,0x2230001001030002024,0x2230000000000000020,
-  0x2230001001030000000,0x2230002002140103035,0x2230002002140103035,0x2230002002040003035,0x2230002002140103035,
-  0x2200000001000103000,0x100000000,0x2230002002040003035,0x2230002002140103035,0x3341103002240000000,
-  0x3341103002240103035,0x3340002002040003035,0x3341103002240103035,0x100300000000000010000,0x103341103002240113035,
-  0x3340002002040000000,0x103341103003250214046,0x103341103003250214046,0x3341103002240000000,0x3340003003250204046,
-  0x103340000000100010030,0x104300100103000224000,0x104341103103250224046,0x3340003003250204046,0x3341103002240000000,
-  0x104341103103250224046,0x104341103103250224046,0x200000000,0x104341103103250224046,0x104300100103000224000,
-  0x104341103103250224046,0x3340003003250204046,0x104341103103250224046,0x204452214103350000000,0x204452214103350224046,
-  0x4452204003350204046,0x204452214103350000000,0x204400100103000224000,0x204452214103350224046,0x4452204003350204046,
-  0x104341103103250224046,0x214450010010300020240,0x204452214103350000000,0x204452204003350224046,0x214452214113350224246,
-  0x204400100103000000000,0x214452214113350224246,0x204452204004360325057,0x214450010010300020240,0x214452214114360325257,
-  0x204451103103250224046,0x4452204003350000000,0x225452214214361335257,0x225400200214001335000,0x204452214103350000000,
-  0x204450000000200020040] : Array ℕ)[i]?.getD 0)
+def coordProfile (i : ℕ) (j : Fin 21) := (0x204450000000200020040204452214103350000000225400200214001335000225452214214361335257004452204003350000000204451103103250224046214452214114360325257214450010010300020240204452204004360325057214452214113350224246204400100103000000000214452214113350224246204452204003350224046204452214103350000000214450010010300020240104341103103250224046004452204003350204046204452214103350224046204400100103000224000204452214103350000000004452204003350204046204452214103350224046204452214103350000000104341103103250224046003340003003250204046104341103103250224046104300100103000224000104341103103250224046000000000000200000000104341103103250224046104341103103250224046003341103002240000000003340003003250204046104341103103250224046104300100103000224000103340000000100010030003340003003250204046003341103002240000000103341103003250214046103341103003250214046003340002002040000000103341103002240113035100300000000000010000003341103002240103035003340002002040003035003341103002240103035003341103002240000000002230002002140103035002230002002040003035000000000000100000000002200000001000103000002230002002140103035002230002002040003035002230002002140103035002230002002140103035002230001001030000000002230000000000000020002230001001030002024002200000001000000000001120001001030002024000020000000020002004001120001001030002024001120001001030002024001120000000000000010000020000000020000000000010000000010001003000000000000000001000000010000000010000000000000000000000000002000000000000000000001000000000000000000000 >>> (4*(21*i+j.val))) % 16
 
-def convProfile (i : ℕ) : Profile := unpack ((#[
-  0x0,0x0,0x1,0x2,0x10000000010000002,
-  0x10000000010001002,0x10000000010001003,0x20000000020001003,0x1120000000020001013,0x1120001001030002024,
-  0x1120001001030002024,0x1120001001030002024,0x1120001001030002024,0x2220001001030002024,0x2230001001030002024,
-  0x2230001001030002024,0x2230001001030002024,0x2230002002140103035,0x2230002002140103035,0x2230002002140103035,
-  0x2230002002140103035,0x2230002002140103035,0x2230002002140103035,0x2230002002140103035,0x2230002002140103035,
-  0x3341103002240103035,0x3341103002240103035,0x3341103002240103035,0x3341103002240103035,0x103341103002240113035,
-  0x103341103002240113035,0x103341103002240113035,0x103341103003250214046,0x103341103003250214046,0x103341103003250214046,
-  0x103341103003250214046,0x103341103003250214046,0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,
-  0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,
-  0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,0x204452214103350224046,
-  0x204452214103350224046,0x204452214103350224046,0x204452214103350224046,0x204452214103350224046,0x204452214103350224046,
-  0x204452214103350224046,0x204452214103350224046,0x214452214113350224246,0x214452214113350224246,0x214452214113350224246,
-  0x214452214113350224246,0x214452214113350224246,0x214452214113350224246,0x214452214114360325257,0x214452214114360325257,
-  0x214452214114360325257,0x214452214114360325257,0x214452214114360325257,0x225452214214361335257,0x225452214214361335257,
-  0x225452214214361335257] : Array ℕ)[i]?.getD 0)
+def convProfile (i : ℕ) (j : Fin 21) := (0x225452214214361335257225452214214361335257225452214214361335257214452214114360325257214452214114360325257214452214114360325257214452214114360325257214452214114360325257214452214113350224246214452214113350224246214452214113350224246214452214113350224246214452214113350224246214452214113350224246204452214103350224046204452214103350224046204452214103350224046204452214103350224046204452214103350224046204452214103350224046204452214103350224046204452214103350224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046103341103003250214046103341103003250214046103341103003250214046103341103003250214046103341103003250214046103341103002240113035103341103002240113035103341103002240113035003341103002240103035003341103002240103035003341103002240103035003341103002240103035002230002002140103035002230002002140103035002230002002140103035002230002002140103035002230002002140103035002230002002140103035002230002002140103035002230002002140103035002230001001030002024002230001001030002024002230001001030002024002220001001030002024001120001001030002024001120001001030002024001120001001030002024001120001001030002024001120000000020001013000020000000020001003000010000000010001003000010000000010001002000010000000010000002000000000000000000002000000000000000000001000000000000000000000000000000000000000000 >>> (4*(21*i+j.val))) % 16
 
-def rowProfile (i : ℕ) : Profile := unpack ((#[
-  0x2230002002140103035,0x225400200214001335000,0x204452214103350000000,0x103341103003250214046,0x104341103103250224046,
-  0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,0x104341103103250224046,0x204452214103350224046,
-  0x204452214103350224046,0x204452214103350224046,0x214452214103350224146,0x214452214113350224246,0x214452214113350224246,
-  0x214452214114360325257,0x214452214114360325257,0x225452214214361335257,0x225452214214361335257] : Array ℕ)[i]?.getD 0)
+def rowProfile (i : ℕ) (j : Fin 21) := (0x225452214214361335257225452214214361335257214452214114360325257214452214114360325257214452214113350224246214452214113350224246214452214103350224146204452214103350224046204452214103350224046204452214103350224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046104341103103250224046103341103003250214046204452214103350000000225400200214001335000002230002002140103035 >>> (4*(21*i+j.val))) % 16
 
 def EqOK (n : ℕ) (D : Profile) :=
   let m := (splitPair n).1
@@ -2607,17 +2555,22 @@ def EqOK (n : ℕ) (D : Profile) :=
   ProdOK (coordProfile s) (convProfile m) D ∧ ProdOK (convProfile m) (convProfile s) D
 
 set_option maxRecDepth 8192 in
-private theorem convProfile_le (i n : ℕ) (hi : 0 < i) (hin : i < n) (hn : n ≤ 70) :
-    ∀ j, coordProfile i j ≤ convProfile n j := by
-  have up : ∀ n : Fin 70, ∀ j, convProfile n j ≤ convProfile (n.val+1) j := by decide
-  have now : ∀ i : Fin 70, 0 < i.val → ∀ j, coordProfile i j ≤ convProfile (i.val+1) j := by decide
+private noncomputable def check_convProfile_le (i n : ℕ) (hi : 0 < i) (hin : i < n) (hn : n ≤ 70) : PLift (∀ j, coordProfile i j ≤ convProfile n j) := ⟨by
+  have up : ∀ n : Fin 70, ∀ j, convProfile n j ≤ convProfile (n.val+1) j := by
+    have H : (List.finRange 70).all (fun n => (List.finRange 21).all (fun j => decide (convProfile n j ≤ convProfile (n.val+1) j))) := by decide +kernel
+    exact fun n j => of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp H n (List.mem_finRange _)) j (List.mem_finRange _))
+  have now : ∀ i : Fin 70, 0 < i.val → ∀ j, coordProfile i j ≤ convProfile (i.val+1) j := by decide +kernel
   induction n with
   | zero => omega
   | succ n ih =>
     by_cases h : i = n
     · subst n
       exact now ⟨i, by omega⟩ hi
-    · exact fun j => (ih (by omega) (by omega) j).trans (up ⟨n, by omega⟩ j)
+    · exact fun j => (ih (by omega) (by omega) j).trans (up ⟨n, by omega⟩ j)⟩
+
+private theorem convProfile_le (i n : ℕ) (hi : 0 < i) (hin : i < n) (hn : n ≤ 70) :
+    ∀ j, coordProfile i j ≤ convProfile n j := by
+  exact (check_convProfile_le i n hi hin hn).down
 
 def InProfile (u v : R) (b : ℕ → PolyBCD R) (n : ℕ) :=
   ∀ i, i ≤ n ∨ i = 7 → HasProfile u v (coordProfile i) (b i)
@@ -2641,6 +2594,50 @@ def Block.ProfileCheck (q : Block) :=
   (∀ i : Fin (q.hi+1), q.lo < i.val → i.val ≠ 7 → 1 < (splitPair i).2 →
     ProdOK (coordProfile (splitPair i).1) (coordProfile (splitPair i).2) (coordProfile i)) ∧
   (∀ j k, EqOK (q.rows j) (coordProfile (q.holes k)))
+
+def allF {n : ℕ} (f : Fin n → Bool) := (List.finRange n).all f
+theorem allF_spec {n : ℕ} {f : Fin n → Bool} (h : allF f) (j : Fin n) : f j :=
+  List.all_eq_true.mp h j (List.mem_finRange j)
+
+def termsOK (A B D : Profile) (k : Fin 21) (flip : Bool) :=
+  (rules flip k).all fun t => decide (capMul t.1 (A t.2.1) (B t.2.2) ≤ D k)
+
+def productOK (A B D : Profile) := allF fun k => termsOK A B D k false || termsOK A B D k true
+theorem productOK_sound (A B D : Profile) (h : productOK A B D) : ProdOK A B D := by
+  intro k
+  have H := allF_spec h k
+  simp only [Bool.or_eq_true] at H
+  rcases H with H|H
+  · exact ⟨false,fun t ht => of_decide_eq_true (List.all_eq_true.mp H t ht)⟩
+  · exact ⟨true,fun t ht => of_decide_eq_true (List.all_eq_true.mp H t ht)⟩
+
+def rowOK (n : ℕ) (D : Profile) :=
+  let (m,k) := splitPair n
+  allF (fun j => decide (convProfile n j ≤ D j)) && productOK (coordProfile m) (convProfile k) D &&
+    productOK (coordProfile k) (convProfile m) D && productOK (convProfile m) (convProfile k) D
+
+theorem rowOK_sound (n : ℕ) (D : Profile) (h : rowOK n D) : EqOK n D := by
+  simp only [rowOK,Bool.and_eq_true] at h
+  exact ⟨fun j => of_decide_eq_true (allF_spec h.1.1.1 j),productOK_sound _ _ _ h.1.1.2,
+    productOK_sound _ _ _ h.1.2,productOK_sound _ _ _ h.2⟩
+
+def profileOK (q : Block) :=
+  allF (fun t : Fin (q.hi-q.lo) =>
+    let i := q.lo+1+t.val
+    decide (i=7 ∨ (splitPair i).2≤1) || productOK (coordProfile (splitPair i).1) (coordProfile (splitPair i).2) (coordProfile i)) &&
+  allF fun j => allF fun k => rowOK (q.rows j) (coordProfile (q.holes k))
+
+theorem profileOK_sound (q : Block) (hc : profileOK q) : q.ProfileCheck := by
+  simp only [profileOK,Bool.and_eq_true] at hc
+  refine ⟨?_,fun j k => rowOK_sound _ _ (allF_spec (allF_spec hc.2 j) k)⟩
+  intro i h gt hp
+  let t : Fin (q.hi-q.lo) := ⟨i.val-(q.lo+1),by have := i.isLt; omega⟩
+  have E : q.lo + 1 + t.val = i.val := by dsimp [t]; omega
+  have H := allF_spec hc.1 t
+  rw [E,Bool.or_eq_true] at H
+  rcases H with e|e
+  · rcases of_decide_eq_true e with e|e <;> omega
+  · exact productOK_sound _ _ _ e
 
 private theorem profile_base (q : Block) (shape : q.Shape)
     (chk : ∀ i : Fin (q.hi+1), q.lo < i.val → i.val ≠ 7 → 1 < (splitPair i).2 →
@@ -2712,46 +2709,50 @@ noncomputable def afterFifteen (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R) : 
 
 set_option maxRecDepth 16384 in
 set_option maxHeartbeats 4000000 in
-theorem profile_from_fifteen (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R)
-    (seed : InProfile (y 2) (y 3) (afterFifteen lam y i₁ i₂ i₃) 15) :
-    InProfile (y 2) (y 3) (polyResult lam y i₁ i₂ i₃).bVal 70 := by
+private noncomputable def check_profile_from_fifteen (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R)
+    (seed : InProfile (y 2) (y 3) (afterFifteen lam y i₁ i₂ i₃) 15) : PLift (InProfile (y 2) (y 3) (polyResult lam y i₁ i₂ i₃).bVal 70) := ⟨by
   have next (q : Block) (s : q.Shape) (c : q.ProfileCheck) {old : ℕ → PolyBCD R}
       (h : InProfile (y 2) (y 3) old q.lo) :=
     profile_step q s c (y 2) (y 3) lam y i₁ i₂ i₃ old h
-  have t4 := next (block2) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) seed
-  have t5 := next (unitBlock 23) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t4
-  have t6 := next (unitBlock 25) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t5
-  have t7 := next (unitBlock 27) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t6
-  have t8 := next (unitBlock 29) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t7
-  have t9 := next (block3) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t8
-  have t10 := next (skipBlock 35) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t9
-  have t11 := next (skipBlock 36) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t10
-  have t12 := next (unitBlock 37) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t11
-  have t13 := next (skipBlock 39) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t12
-  have t14 := next (skipBlock 40) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t13
-  have t15 := next (unitBlock 41) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t14
-  have t16 := next (unitBlock 43) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t15
-  have t17 := next (skipBlock 45) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t16
-  have t18 := next (skipBlock 46) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t17
-  have t19 := next (unitBlock 47) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t18
-  have t20 := next (unitBlock 49) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t19
-  have t21 := next (skipBlock 51) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t20
-  have t22 := next (skipBlock 52) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t21
-  have t23 := next (unitBlock 53) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t22
-  have t24 := next (skipBlock 55) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t23
-  have t25 := next (skipBlock 56) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t24
-  have t26 := next (skipBlock 57) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t25
-  have t27 := next (skipBlock 58) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t26
-  have t28 := next (unitBlock 59) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t27
-  have t29 := next (unitBlock 61) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t28
-  have t30 := next (skipBlock 63) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t29
-  have t31 := next (unitBlock 64) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t30
-  have t32 := next (skipBlock 66) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t31
-  have t33 := next (unitBlock 67) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t32
-  have t34 := next (skipBlock 69) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t33
-  have t35 := next (skipBlock 70) (by unfold Block.Shape; decide) (by unfold Block.ProfileCheck EqOK ProdOK; decide) t34
+  have t4 := next (block2) shape_block2 (profileOK_sound _ (by decide +kernel)) seed
+  have t5 := next (unitBlock 23) shape_unitBlock_23 (profileOK_sound _ (by decide +kernel)) t4
+  have t6 := next (unitBlock 25) shape_unitBlock_25 (profileOK_sound _ (by decide +kernel)) t5
+  have t7 := next (unitBlock 27) shape_unitBlock_27 (profileOK_sound _ (by decide +kernel)) t6
+  have t8 := next (unitBlock 29) shape_unitBlock_29 (profileOK_sound _ (by decide +kernel)) t7
+  have t9 := next (block3) shape_block3 (profileOK_sound _ (by decide +kernel)) t8
+  have t10 := next (skipBlock 35) shape_skipBlock_35 (profileOK_sound _ (by decide +kernel)) t9
+  have t11 := next (skipBlock 36) shape_skipBlock_36 (profileOK_sound _ (by decide +kernel)) t10
+  have t12 := next (unitBlock 37) shape_unitBlock_37 (profileOK_sound _ (by decide +kernel)) t11
+  have t13 := next (skipBlock 39) shape_skipBlock_39 (profileOK_sound _ (by decide +kernel)) t12
+  have t14 := next (skipBlock 40) shape_skipBlock_40 (profileOK_sound _ (by decide +kernel)) t13
+  have t15 := next (unitBlock 41) shape_unitBlock_41 (profileOK_sound _ (by decide +kernel)) t14
+  have t16 := next (unitBlock 43) shape_unitBlock_43 (profileOK_sound _ (by decide +kernel)) t15
+  have t17 := next (skipBlock 45) shape_skipBlock_45 (profileOK_sound _ (by decide +kernel)) t16
+  have t18 := next (skipBlock 46) shape_skipBlock_46 (profileOK_sound _ (by decide +kernel)) t17
+  have t19 := next (unitBlock 47) shape_unitBlock_47 (profileOK_sound _ (by decide +kernel)) t18
+  have t20 := next (unitBlock 49) shape_unitBlock_49 (profileOK_sound _ (by decide +kernel)) t19
+  have t21 := next (skipBlock 51) shape_skipBlock_51 (profileOK_sound _ (by decide +kernel)) t20
+  have t22 := next (skipBlock 52) shape_skipBlock_52 (profileOK_sound _ (by decide +kernel)) t21
+  have t23 := next (unitBlock 53) shape_unitBlock_53 (profileOK_sound _ (by decide +kernel)) t22
+  have t24 := next (skipBlock 55) shape_skipBlock_55 (profileOK_sound _ (by decide +kernel)) t23
+  have t25 := next (skipBlock 56) shape_skipBlock_56 (profileOK_sound _ (by decide +kernel)) t24
+  have t26 := next (skipBlock 57) shape_skipBlock_57 (profileOK_sound _ (by decide +kernel)) t25
+  have t27 := next (skipBlock 58) shape_skipBlock_58 (profileOK_sound _ (by decide +kernel)) t26
+  have t28 := next (unitBlock 59) shape_unitBlock_59 (profileOK_sound _ (by decide +kernel)) t27
+  have t29 := next (unitBlock 61) shape_unitBlock_61 (profileOK_sound _ (by decide +kernel)) t28
+  have t30 := next (skipBlock 63) shape_skipBlock_63 (profileOK_sound _ (by decide +kernel)) t29
+  have t31 := next (unitBlock 64) shape_unitBlock_64 (profileOK_sound _ (by decide +kernel)) t30
+  have t32 := next (skipBlock 66) shape_skipBlock_66 (profileOK_sound _ (by decide +kernel)) t31
+  have t33 := next (unitBlock 67) shape_unitBlock_67 (profileOK_sound _ (by decide +kernel)) t32
+  have t34 := next (skipBlock 69) shape_skipBlock_69 (profileOK_sound _ (by decide +kernel)) t33
+  have t35 := next (skipBlock 70) shape_skipBlock_70 (profileOK_sound _ (by decide +kernel)) t34
   simp only [polyResult, runElim_eq]
-  exact t35
+  exact t35⟩
+
+theorem profile_from_fifteen (lam : R) (y : ℕ → R) (i₁ i₂ i₃ : R)
+    (seed : InProfile (y 2) (y 3) (afterFifteen lam y i₁ i₂ i₃) 15) :
+    InProfile (y 2) (y 3) (polyResult lam y i₁ i₂ i₃).bVal 70 := by
+  exact (check_profile_from_fifteen lam y i₁ i₂ i₃ seed).down
 
 def seedFive (lam : R) (y : ℕ → R) (a b c : R) : R :=
   a*(y 2+a)+b+lam*(y 2+a)-(y 5+y 4*a+y 3*b+y 2*c)
@@ -2788,18 +2789,20 @@ private theorem skip_step (n : ℕ) (lam : R) (y old : ℕ → R) (i₁ i₂ i�
   change _ + (∑ j : Fin 0, _) = _
   rw [Fin.sum_univ_zero, add_zero]
 
-private theorem five_eq (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c d : R) :
-    -equation lam y ((unitBlock 5).base (initial a b c d)) 6 = seedFive lam y a b c := by
+private noncomputable def verified_five_eq (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c d : R) : PLift (-equation lam y ((unitBlock 5).base (initial a b c d)) 6 = seedFive lam y a b c) := ⟨by
   have e₂ : Finset.Ico 1 2 = {1} := by decide
   have e₃ : Finset.Ico 1 3 = {1,2} := by decide
   have e₆ : Finset.Ico 1 6 = {1,2,3,4,5} := by decide
   simp [equation, splitPair, convolution, e₂, e₃, e₆, Block.base, unitBlock, initial, hy, seedFive]
-  ring
+  ring⟩
 
-private theorem early_base (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i₃ a b c d : R)
-    (n : ℕ) (hn : n ≤ 15) :
-    block1.base (afterSeven lam y i₁ i₂ i₃ a b c d) n =
-    earlySlots a b c d (seedFive lam y a b c) n := by
+private theorem five_eq (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c d : R) :
+    -equation lam y ((unitBlock 5).base (initial a b c d)) 6 = seedFive lam y a b c :=
+  (verified_five_eq lam y hy a b c d).down
+
+private noncomputable def verified_early_base (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i₃ a b c d : R)
+    (n : ℕ) (hn : n ≤ 15) : PLift (block1.base (afterSeven lam y i₁ i₂ i₃ a b c d) n =
+    earlySlots a b c d (seedFive lam y a b c) n) := ⟨by
   have hunit (i : ℕ) := unit_step 5 lam y (initial a b c d) i₁ i₂ i₃ i
   simp only [show 5+1 = 6 by decide, five_eq lam y hy] at hunit
   have hs (i : ℕ) : afterSeven lam y i₁ i₂ i₃ a b c d i =
@@ -2811,9 +2814,14 @@ private theorem early_base (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i
     · rfl
   change (if n ≤ 7 ∨ n = 7 then afterSeven lam y i₁ i₂ i₃ a b c d n else
     if 1 < (splitPair n).2 then afterSeven lam y i₁ i₂ i₃ a b c d (splitPair n).1 * afterSeven lam y i₁ i₂ i₃ a b c d (splitPair n).2 else 0) = _
-  interval_cases n <;> simp only [splitPair] <;> simp only [hs, hunit] <;> norm_num [Block.base, unitBlock,
-    splitPair, initial, earlySlots]
+  interval_cases n <;> simp only [splitPair] <;> simp only [hs, hunit] <;> norm_num [Nat.shiftRight_eq_div_pow,Block.base, unitBlock,
+    splitPair, initial, earlySlots]⟩
 
+private theorem early_base (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i₃ a b c d : R)
+    (n : ℕ) (hn : n ≤ 15) :
+    block1.base (afterSeven lam y i₁ i₂ i₃ a b c d) n =
+    earlySlots a b c d (seedFive lam y a b c) n :=
+  (verified_early_base lam y hy i₁ i₂ i₃ a b c d n hn).down
 
 /-- Scalar generators for the first four residuals. Generator 10 retains
 the coupled terms that cancel in the first two sheared columns. -/
@@ -2866,10 +2874,9 @@ def mixedRhs (rhs : Fin 4 → R) (u : R) (k : Fin 4) :=
   if k = 3 then rhs 3 - u*rhs 2 else rhs k
 
 set_option maxHeartbeats 1500000 in
-private theorem early_expansion (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c d : R) (k : Fin 4) :
-    mixedRhs (fun j => -equation lam y (earlySlots a b c d (seedFive lam y a b c)) (block1.rows j))
+private noncomputable def check_early_expansion (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c d : R) (k : Fin 4) : PLift (mixedRhs (fun j => -equation lam y (earlySlots a b c d (seedFive lam y a b c)) (block1.rows j))
       (y 2) k =
-    ((templateCoeffs lam y k).map (fun t => t.1 * template (y 2) (y 3) a b c d t.2)).sum := by
+    ((templateCoeffs lam y k).map (fun t => t.1 * template (y 2) (y 3) a b c d t.2)).sum) := ⟨by
   have e2 : Finset.Ico 1 2 = {1} := by decide
   have e3 : Finset.Ico 1 3 = {1,2} := by decide
   have e4 : Finset.Ico 1 4 = {1,2,3} := by decide
@@ -2880,7 +2887,13 @@ private theorem early_expansion (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c 
   have e14 : Finset.Ico 1 14 = {1,2,3,4,5,6,7,8,9,10,11,12,13} := by decide
   have e15 : Finset.Ico 1 15 = {1,2,3,4,5,6,7,8,9,10,11,12,13,14} := by decide
   fin_cases k <;> simp +decide [mixedRhs, equation, splitPair, convolution, block1, templateCoeffs,
-    earlySlots, seedFive, template, hy, e2,e3,e4,e5,e7,e10,e12,e14,e15] <;> ring
+    earlySlots, seedFive, template, hy, e2,e3,e4,e5,e7,e10,e12,e14,e15] <;> ring⟩
+
+private theorem early_expansion (lam : R) (y : ℕ → R) (hy : y 1 = 1) (a b c d : R) (k : Fin 4) :
+    mixedRhs (fun j => -equation lam y (earlySlots a b c d (seedFive lam y a b c)) (block1.rows j))
+      (y 2) k =
+    ((templateCoeffs lam y k).map (fun t => t.1 * template (y 2) (y 3) a b c d t.2)).sum := by
+  exact (check_early_expansion lam y hy a b c d k).down
 
 noncomputable def cell (j : Fin 16) (t : Polynomial R) : PolyBCD R :=
   MvPolynomial.monomial (columnIndex j) t
@@ -2904,11 +2917,15 @@ noncomputable def seedCells (u v : R) : Fin 13 → PolyBCD R :=
     cell 1 1,cell 12 1, cell 7 (-Polynomial.C u*x^2) + cell 1 (-x) +
     cell 9 (Polynomial.C (u^2-v+1)),cell 7 (x^2),cell 9 1]
 
+private noncomputable def verified_seedCells_eq (u v : R) (j : Fin 13) : PLift (seedCells u v j = template (scalar u) (scalar v) (MvPolynomial.C Polynomial.X)
+      (MvPolynomial.X 0) (MvPolynomial.X 1) (MvPolynomial.X 2) j) := ⟨by
+  fin_cases j <;> simp [template, seedCells, cell_repr, columnPowers, scalar]
+  all_goals ring⟩
+
 theorem seedCells_eq (u v : R) (j : Fin 13) :
     seedCells u v j = template (scalar u) (scalar v) (MvPolynomial.C Polynomial.X)
-      (MvPolynomial.X 0) (MvPolynomial.X 1) (MvPolynomial.X 2) j := by
-  fin_cases j <;> simp [template, seedCells, cell_repr, columnPowers, scalar]
-  all_goals ring
+      (MvPolynomial.X 0) (MvPolynomial.X 1) (MvPolynomial.X 2) j :=
+  (verified_seedCells_eq u v j).down
 
 def templateProfile (i : Fin 13) : Profile := unpack ((![0x1,
   0x2,
@@ -2927,21 +2944,47 @@ def templateProfile (i : Fin 13) : Profile := unpack ((![0x1,
 private theorem short_succ {p : Polynomial R} {n : ℕ} (h : p.natDegree ≤ n) : Short (n+1) p :=
   fun _ => by omega
 
-set_option maxHeartbeats 6000000 in
+private theorem raw_bound (g : Profile) (m j : Fin 16) (t : Polynomial R) (h : Short (g (widen m)) t) :
+    Short (g (widen j)) ((cell m t).coeff (columnIndex j)) := by
+  rw [cell_coeff]; split_ifs with he
+  · subst j; exact h
+  · exact short_zero _
+
+set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 8192 in
+private noncomputable def check_seedCells_profile [Nontrivial R] (u v : R) (i : Fin 13) : PLift (HasProfile u v (templateProfile i) (seedCells u v i)) := ⟨by
+  intro k
+  by_cases hk : k.val < 16
+  · let j : Fin 16 := ⟨k.val,hk⟩
+    change Short (templateProfile i (widen j)) (feature u v (seedCells u v i) (widen j))
+    rw [feature_raw]
+    fin_cases i <;>
+      simp only [seedCells]
+    all_goals repeat' apply Short.add
+    all_goals apply raw_bound
+    all_goals simp +decide [templateProfile,widen,unpack,Nat.shiftRight_eq_div_pow]
+    all_goals apply short_succ
+    all_goals compute_degree!
+  · have hh : k=16 ∨ k=17 ∨ k=18 ∨ k=19 ∨ k=20 := by omega
+    rcases hh with rfl|rfl|rfl|rfl|rfl <;> fin_cases i <;>
+      simp +decide [feature, seedCells, cell_coeff, MvPolynomial.coeff_add, templateProfile, unpack,
+        Nat.shiftRight_eq_div_pow] <;>
+      first | exact short_zero _ |
+        (apply short_succ; compute_degree!) |
+        (convert (short_zero _ (R := R)) using 1; ring)⟩
+
 theorem seedCells_profile [Nontrivial R] (u v : R) (i : Fin 13) :
     HasProfile u v (templateProfile i) (seedCells u v i) := by
-  intro k
-  fin_cases i <;> fin_cases k <;>
-    simp +decide [feature, seedCells, cell_coeff, MvPolynomial.coeff_add, templateProfile, unpack,
-      Nat.shiftRight_eq_div_pow] <;>
-    first | exact short_zero _ | (apply short_succ; compute_degree!) |
-      (convert (short_zero _ (R := R)) using 1; ring)
+  exact (check_seedCells_profile u v i).down
+
+private noncomputable def check_templateCoeffs_map (φ : R →+* S) (lam : R) (y : ℕ → R) (k : Fin 4) : PLift (templateCoeffs (φ lam) (φ ∘ y) k =
+      (templateCoeffs lam y k).map (fun p => (φ p.1,p.2))) := ⟨by
+  fin_cases k <;> simp [templateCoeffs, map_ofNat]⟩
 
 private theorem templateCoeffs_map (φ : R →+* S) (lam : R) (y : ℕ → R) (k : Fin 4) :
     templateCoeffs (φ lam) (φ ∘ y) k =
       (templateCoeffs lam y k).map (fun p => (φ p.1,p.2)) := by
-  fin_cases k <;> simp [templateCoeffs, map_ofNat]
+  exact (check_templateCoeffs_map φ lam y k).down
 
 private theorem template_tags (lam : R) (y : ℕ → R) (k : Fin 4) (t : R × Fin 13)
     (ht : t ∈ templateCoeffs lam y k) : k = 2 ∨ t.2.val ≤ 10 := by
@@ -3032,8 +3075,7 @@ private theorem profile_initial [Nontrivial R] (u v : R) :
 
 set_option maxHeartbeats 1500000 in
 set_option maxRecDepth 8192 in
-theorem afterFifteen_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i₃ : R) :
-    InProfile (y 2) (y 3) (afterFifteen lam y i₁ i₂ i₃) 15 := by
+private noncomputable def verified_afterFifteen_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i₃ : R) : PLift (InProfile (y 2) (y 3) (afterFifteen lam y i₁ i₂ i₃) 15) := ⟨by
   let f := scalar (R := R)
   let u := y 2
   let v := y 3
@@ -3041,11 +3083,11 @@ theorem afterFifteen_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 
     (MvPolynomial.X 0) (MvPolynomial.X 1) (MvPolynomial.X 2)
   have st (q : Block) (s : q.Shape) (chk : q.ProfileCheck) {bs : ℕ → PolyBCD R}
       (h : InProfile u v bs q.lo) := profile_step q s chk u v lam y i₁ i₂ i₃ bs h
-  have h5 := st (unitBlock 5) (by unfold Block.Shape; decide)
-    (by unfold Block.ProfileCheck EqOK ProdOK; decide) (profile_initial u v)
-  have h7 : InProfile u v old 7 := st (skipBlock 7) (by unfold Block.Shape; decide)
-    (by unfold Block.ProfileCheck EqOK ProdOK; decide) h5
-  have hb := profile_base block1 (by unfold Block.Shape; decide) (by unfold ProdOK; decide) u v old h7
+  have h5 := st (unitBlock 5) shape_unitBlock_5
+    (profileOK_sound _ (by decide +kernel)) (profile_initial u v)
+  have h7 : InProfile u v old 7 := st (skipBlock 7) shape_skipBlock_7
+    (profileOK_sound _ (by decide +kernel)) h5
+  have hb := profile_base block1 shape_block1 (by unfold ProdOK; decide +kernel) u v old h7
   let rhs := fun k : Fin 4 => -equation (f lam) (f ∘ y) (block1.base old) (block1.rows k)
   have hr (k : Fin 4) : HasProfile u v (coordProfile (if k=2 then 13 else 8)) (mixedRhs rhs (f u) k) :=
     early_rhs_profile lam y hy i₁ i₂ i₃ k
@@ -3062,7 +3104,7 @@ theorem afterFifteen_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 
     have hcol : A.adjugate j 2 + u*A.adjugate j 3 = if j=3 then A.det else 0 :=
       block1_column y hy j
     rw [hcol]
-    have mono : ∀ j : Fin 4, ∀ k, coordProfile 8 k ≤ coordProfile (block1.holes j) k := by decide
+    have mono : ∀ j : Fin 4, ∀ k, coordProfile 8 k ≤ coordProfile (block1.holes j) k := by decide +kernel
     have common (k : Fin 4) (hk : k ≠ 2) : HasProfile u v (coordProfile (block1.holes j))
         (mixedRhs rhs (f u) k) := by
       have hk' := hr k
@@ -3085,18 +3127,21 @@ theorem afterFifteen_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 
   · rename_i h
     rw [← h]
     exact hsol j
-  · exact profile_zero _ _ _
+  · exact profile_zero _ _ _⟩
+
+theorem afterFifteen_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1) (i₁ i₂ i₃ : R) :
+    InProfile (y 2) (y 3) (afterFifteen lam y i₁ i₂ i₃) 15 :=
+  (verified_afterFifteen_profile lam y hy i₁ i₂ i₃).down
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
-theorem polyRow_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1)
-    (i₁ i₂ i₃ : R) (i : Fin 19) :
-    HasProfile (y 2) (y 3) (rowProfile i) (polyRow lam y i₁ i₂ i₃ i) := by
+private noncomputable def verified_polyRow_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1)
+    (i₁ i₂ i₃ : R) (i : Fin 19) : PLift (HasProfile (y 2) (y 3) (rowProfile i) (polyRow lam y i₁ i₂ i₃ i)) := ⟨by
   have hw := profile_from_fifteen lam y i₁ i₂ i₃ (afterFifteen_profile lam y hy i₁ i₂ i₃)
   have hchk : ∀ i : Fin 19, rowNumber i ≤ 70 ∧ (splitPair (rowNumber i)).1 ≤ 70 ∧
       (splitPair (rowNumber i)).2 ≤ 70 ∧ EqOK (rowNumber i) (rowProfile (if i=1 ∨ i=2 then 0 else i.val)) := by
     unfold EqOK ProdOK
-    decide
+    decide +kernel
   obtain ⟨h₁,h₂,h₃,h₄⟩ := hchk i
   have he := profile_equation (y 2) (y 3) lam y _ _ _ _ hw h₄ h₁ (by decide) h₂ h₃
   have init := profile_initial (y 2) (y 3)
@@ -3105,15 +3150,20 @@ theorem polyRow_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1)
   by_cases hc : i=1
   · subst i
     rw [if_pos rfl]
-    exact (init 4 (Or.inl (by decide))).mul he (by unfold ProdOK; decide)
+    exact (init 4 (Or.inl (by decide))).mul he (by unfold ProdOK; decide +kernel)
   by_cases hb : i=2
   · subst i
     rw [if_neg hc, if_pos rfl]
-    exact (init 3 (Or.inl (by decide))).mul he (by unfold ProdOK; decide)
+    exact (init 3 (Or.inl (by decide))).mul he (by unfold ProdOK; decide +kernel)
   rw [if_neg hc, if_neg hb, one_mul]
   have hi : ¬(i=1 ∨ i=2) := not_or_intro hc hb
   rw [if_neg hi] at he
-  exact he
+  exact he⟩
+
+theorem polyRow_profile [Nontrivial R] (lam : R) (y : ℕ → R) (hy : y 1 = 1)
+    (i₁ i₂ i₃ : R) (i : Fin 19) :
+    HasProfile (y 2) (y 3) (rowProfile i) (polyRow lam y i₁ i₂ i₃ i) :=
+  (verified_polyRow_profile lam y hy i₁ i₂ i₃ i).down
 
 end XiongElim
 
@@ -3121,18 +3171,44 @@ namespace XiongElim
 
 open XiongDegree
 
-def shearedSlot (j : Fin 16) : Fin 21 :=
-  if j=7 then 16 else if j=9 then 17 else if j=10 then 19 else if j=11 then 20 else widen j
+private def eachFin {n : ℕ} (f : Fin n → Bool) := (List.finRange n).all f
+
+private theorem eachFin_sound {n : ℕ} {f : Fin n → Bool} (h : eachFin f) (i : Fin n) : f i :=
+  List.all_eq_true.mp h i (List.mem_finRange i)
+
+private def degreeSlots : { f : Fin 16 → Fin 21 //
+    ∀ k i j, rowProfile (minorRows k i) (f j) = 0 ∨
+      (rowProfile (minorRows k i) (f j) : ℤ)-1 ≤
+        rowPotential k i + (colPotential k j + shift j) } :=
+  ⟨fun j => if j=7 then 16 else if j=9 then 17 else if j=10 then 19 else if j=11 then 20 else widen j, by
+    let pred (k : Fin 4) (i j : Fin 16) := decide
+      (let v := rowProfile (minorRows k i) (if j=7 then 16 else if j=9 then 17 else if j=10 then 19 else if j=11 then 20 else widen j)
+       v=0 ∨ (v : ℤ)-1 ≤ rowPotential k i + (colPotential k j + shift j))
+    have h : eachFin (fun k => eachFin (fun i => eachFin (pred k i))) := by decide +kernel
+    intro k i j
+    exact of_decide_eq_true (eachFin_sound (eachFin_sound (eachFin_sound h k) i) j)⟩
+
+abbrev shearedSlot := degreeSlots.val
 
 variable {K : Type*} [Field K]
+
+private noncomputable def verified_sheared_entry (lam : K) (y : ℕ → K) (i₁ i₂ i₃ : K)
+    (ix : Fin 16 → Fin 19) (i j : Fin 16) : PLift (sheared ((polyMatrix lam y i₁ i₂ i₃).submatrix ix id) (y 2) (y 3) i j =
+    feature (y 2) (y 3) (polyRow lam y i₁ i₂ i₃ (ix i)) (shearedSlot j)) := ⟨by
+  by_cases h : j=7 ∨ j=9 ∨ j=10 ∨ j=11
+  · rcases h with rfl|rfl|rfl|rfl <;>
+      simp +decide [sheared, transform, scaleColumn, addColumn,
+      Matrix.submatrix_apply, polyMatrix, feature, shearedSlot, degreeSlots, smul_eq_mul] <;> ring
+  · push Not at h
+    obtain ⟨h7,h9,h10,h11⟩ := h
+    simp [sheared,transform,scaleColumn,addColumn,h7,h9,h10,h11,
+      shearedSlot,degreeSlots,feature_raw,polyMatrix,Matrix.submatrix_apply]⟩
 
 private theorem sheared_entry (lam : K) (y : ℕ → K) (i₁ i₂ i₃ : K)
     (ix : Fin 16 → Fin 19) (i j : Fin 16) :
     sheared ((polyMatrix lam y i₁ i₂ i₃).submatrix ix id) (y 2) (y 3) i j =
-    feature (y 2) (y 3) (polyRow lam y i₁ i₂ i₃ (ix i)) (shearedSlot j) := by
-  fin_cases j <;>
-    simp +decide [sheared, transform, scaleColumn, addColumn,
-      Matrix.submatrix_apply, polyMatrix, feature, shearedSlot, widen, smul_eq_mul] <;> ring
+    feature (y 2) (y 3) (polyRow lam y i₁ i₂ i₃ (ix i)) (shearedSlot j) :=
+  (verified_sheared_entry lam y i₁ i₂ i₃ ix i j).down
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1500000 in
@@ -3144,27 +3220,10 @@ theorem polyMatrix_minor_degree (lam : K) (y : ℕ → K) (hy : y 1 = 1)
   rw [sheared_entry]
   intro hn
   have hp := polyRow_profile lam y hy i₁ i₂ i₃ (minorRows k i) (shearedSlot j) hn
-  have ok : ∀ k i j, rowProfile (minorRows k i) (shearedSlot j) = 0 ∨
-      (rowProfile (minorRows k i) (shearedSlot j) : ℤ)-1 ≤
-        rowPotential k i + (colPotential k j + shift j) := by decide
+  have ok := degreeSlots.property
   specialize ok k i j
+  change rowProfile (minorRows k i) (shearedSlot j) = 0 ∨ (rowProfile (minorRows k i) (shearedSlot j) : ℤ)-1 ≤ rowPotential k i + (colPotential k j + shift j) at ok
   omega
-
-theorem polyMatrix_minor_A (lam : K) (y : ℕ → K) (hy : y 1 = 1) (i₁ i₂ i₃ : K) :
-    ((polyMatrix lam y i₁ i₂ i₃).submatrix (minorRows 0) id).det.natDegree ≤ 23 :=
-  polyMatrix_minor_degree lam y hy i₁ i₂ i₃ 0
-
-theorem polyMatrix_minor_B (lam : K) (y : ℕ → K) (hy : y 1 = 1) (i₁ i₂ i₃ : K) :
-    ((polyMatrix lam y i₁ i₂ i₃).submatrix (minorRows 1) id).det.natDegree ≤ 23 :=
-  polyMatrix_minor_degree lam y hy i₁ i₂ i₃ 1
-
-theorem polyMatrix_minor_C (lam : K) (y : ℕ → K) (hy : y 1 = 1) (i₁ i₂ i₃ : K) :
-    ((polyMatrix lam y i₁ i₂ i₃).submatrix (minorRows 2) id).det.natDegree ≤ 23 :=
-  polyMatrix_minor_degree lam y hy i₁ i₂ i₃ 2
-
-theorem polyMatrix_minor_D (lam : K) (y : ℕ → K) (hy : y 1 = 1) (i₁ i₂ i₃ : K) :
-    ((polyMatrix lam y i₁ i₂ i₃).submatrix (minorRows 3) id).det.natDegree ≤ 24 :=
-  polyMatrix_minor_degree lam y hy i₁ i₂ i₃ 3
 
 end XiongElim
 
@@ -3184,6 +3243,11 @@ namespace XiongBridge
 open XiongBernoulli XiongTransfer
 
 def sigmaField {p : ℕ} (k i : ℕ) : ZMod p := ArithmeticFunction.sigma (2*k-1) i
+
+def fastY {p : ℕ} (k i : ℕ) : ZMod p := sigmaFast (2*k-1) i
+
+theorem fastY_eq (p k : ℕ) : fastY (p := p) k = sigmaField k := by
+  funext i; simp only [fastY,sigmaField,sigmaFast_eq]
 
 variable {p : ℕ} [Fact p.Prime]
 
@@ -3406,270 +3470,233 @@ end XiongBridge
 
 namespace XiongBridge
 
-def case_71_1 : CaseData :=
-  ⟨71,1,7,2,3,[30, 58, 48, 1, 57, 20, 57, 27, 22, 14, 43, 33, 55, 66, 57, 26, 68, 9, 20, 35, 67, 50, 12, 40],[15, 19, 55, 41, 52, 54, 54, 11, 47, 19, 28, 37, 11, 33, 63, 16, 61, 0, 68, 31, 55, 53, 16, 26],[39, 18, 57, 21, 63, 67, 4, 37, 39, 47, 31, 39, 11, 45, 38, 52, 59, 4, 27, 68, 14, 43],[23, 35, 41, 7, 21, 66, 21, 49, 21, 23, 1, 36, 54, 23, 57, 15, 70, 23, 27, 58, 51, 54],[47]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_1 : case_71_1.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_1 : { c : CaseData // c.arith } :=
+  ⟨⟨71,1,7,2,3,[30,58,48,1,57,20,57,27,22,14,43,33,55,66,57,26,68,9,20,35,67,50,12,40],[15,19,55,41,52,54,54,11,47,19,28,37,11,33,63,16,61,0,68,31,55,53,16,26],[39,18,57,21,63,67,4,37,39,47,31,39,11,45,38,52,59,4,27,68,14,43],[23,35,41,7,21,66,21,49,21,23,1,36,54,23,57,15,70,23,27,58,51,54],[47]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_1 := arithmetic_71_1.val
 
-def case_71_2 : CaseData :=
-  ⟨71,2,7,0,3,[34, 13, 4, 14, 38, 21, 9, 66, 2, 37, 35, 25, 35, 40, 26, 70, 4, 42, 43, 17, 43, 46, 45, 3],[35, 54, 55, 69, 1, 50, 35, 61, 44, 61, 56, 42, 58, 67, 66, 55, 67, 36, 21, 9, 54, 46, 23, 49],[2, 68, 59, 36, 21, 7, 16, 2, 40, 18, 52, 25, 23, 58, 3, 39, 56],[66, 4, 33, 49, 61, 22, 11, 59, 26, 23, 60, 8, 48, 70, 38, 19, 27],[47, 3, 40, 67, 63, 18]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_2 : case_71_2.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_2 : { c : CaseData // c.arith } :=
+  ⟨⟨71,2,7,0,3,[34,13,4,14,38,21,9,66,2,37,35,25,35,40,26,70,4,42,43,17,43,46,45,3],[35,54,55,69,1,50,35,61,44,61,56,42,58,67,66,55,67,36,21,9,54,46,23,49],[2,68,59,36,21,7,16,2,40,18,52,25,23,58,3,39,56],[66,4,33,49,61,22,11,59,26,23,60,8,48,70,38,19,27],[47,3,40,67,63,18]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_2 := arithmetic_71_2.val
 
-def case_71_3 : CaseData :=
-  ⟨71,3,7,0,3,[53, 0, 59, 29, 0, 1, 29, 44, 18, 23, 70, 10, 40, 22, 9, 40, 19, 24, 24, 64, 13, 42, 62, 1],[58, 55, 21, 65, 18, 34, 1, 64, 70, 10, 59, 2, 25, 39, 23, 14, 24, 44, 40, 30, 5, 41, 2, 2],[11, 36, 70, 42, 55, 36, 23, 19, 11, 59, 27, 20, 60, 12, 58, 61, 14, 46, 12, 70],[48, 27, 69, 28, 5, 31, 56, 60, 33, 22, 17, 65, 62, 3, 59, 43, 55, 35, 60, 36],[47, 3, 30]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_3 : case_71_3.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_3 : { c : CaseData // c.arith } :=
+  ⟨⟨71,3,7,0,3,[53,0,59,29,0,1,29,44,18,23,70,10,40,22,9,40,19,24,24,64,13,42,62,1],[58,55,21,65,18,34,1,64,70,10,59,2,25,39,23,14,24,44,40,30,5,41,2,2],[11,36,70,42,55,36,23,19,11,59,27,20,60,12,58,61,14,46,12,70],[48,27,69,28,5,31,56,60,33,22,17,65,62,3,59,43,55,35,60,36],[47,3,30]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_3 := arithmetic_71_3.val
 
-def case_71_4 : CaseData :=
-  ⟨71,4,7,0,3,[9, 57, 33, 26, 6, 33, 1, 29, 12, 51, 17, 59, 50, 34, 49, 46, 36, 58, 12, 9, 39, 68, 23, 8],[70, 54, 67, 17, 54, 1, 65, 24, 70, 27, 7, 17, 46, 65, 19, 44, 17, 52, 24, 17, 10, 41, 39, 46],[23, 46, 51, 41, 10, 69, 13, 52, 8, 63, 69, 23, 57, 30, 1, 50, 49, 6, 3, 8, 59],[31, 7, 46, 68, 4, 5, 3, 13, 23, 25, 15, 51, 68, 59, 10, 65, 11, 56, 2, 7, 70],[47, 40]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_4 : case_71_4.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_4 : { c : CaseData // c.arith } :=
+  ⟨⟨71,4,7,0,3,[9,57,33,26,6,33,1,29,12,51,17,59,50,34,49,46,36,58,12,9,39,68,23,8],[70,54,67,17,54,1,65,24,70,27,7,17,46,65,19,44,17,52,24,17,10,41,39,46],[23,46,51,41,10,69,13,52,8,63,69,23,57,30,1,50,49,6,3,8,59],[31,7,46,68,4,5,3,13,23,25,15,51,68,59,10,65,11,56,2,7,70],[47,40]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_4 := arithmetic_71_4.val
 
-def case_71_5 : CaseData :=
-  ⟨71,5,7,0,3,[23, 64, 66, 57, 61, 69, 7, 42, 27, 44, 0, 36, 51, 25, 62, 26, 30, 10, 60, 50, 16, 8, 28, 6],[31, 32, 34, 8, 67, 19, 27, 12, 64, 8, 60, 30, 30, 45, 53, 2, 28, 14, 40, 62, 55, 63, 68, 15],[34, 25, 25, 62, 48, 18, 53, 3, 14, 58, 53, 18, 61, 11, 28, 3, 36, 48, 8, 14, 46],[32, 69, 26, 24, 11, 6, 12, 62, 11, 20, 0, 22, 22, 29, 32, 13, 24, 14, 68, 62, 10],[47, 3]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_5 : case_71_5.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_5 : { c : CaseData // c.arith } :=
+  ⟨⟨71,5,7,0,3,[23,64,66,57,61,69,7,42,27,44,0,36,51,25,62,26,30,10,60,50,16,8,28,6],[31,32,34,8,67,19,27,12,64,8,60,30,30,45,53,2,28,14,40,62,55,63,68,15],[34,25,25,62,48,18,53,3,14,58,53,18,61,11,28,3,36,48,8,14,46],[32,69,26,24,11,6,12,62,11,20,0,22,22,29,32,13,24,14,68,62,10],[47,3]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_5 := arithmetic_71_5.val
 
-def case_71_6 : CaseData :=
-  ⟨71,6,7,0,3,[59, 28, 42, 24, 68, 27, 65, 62, 43, 2, 57, 49, 57, 31, 22, 34, 7, 51, 3, 53, 18, 28, 23, 28],[50, 48, 46, 5, 54, 29, 38, 45, 22, 51, 17, 45, 31, 44, 27, 17, 0, 28, 60, 18, 26, 51, 65, 53],[17, 11, 3, 36, 3, 66, 27, 48, 21, 29, 58, 34, 61, 38, 58, 45, 52, 29, 3, 12, 45, 19, 40],[68, 67, 38, 38, 21, 56, 40, 45, 66, 33, 38, 3, 20, 56, 52, 10, 18, 34, 55, 70, 24, 31, 7],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_6 : case_71_6.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_6 : { c : CaseData // c.arith } :=
+  ⟨⟨71,6,7,0,3,[59,28,42,24,68,27,65,62,43,2,57,49,57,31,22,34,7,51,3,53,18,28,23,28],[50,48,46,5,54,29,38,45,22,51,17,45,31,44,27,17,0,28,60,18,26,51,65,53],[17,11,3,36,3,66,27,48,21,29,58,34,61,38,58,45,52,29,3,12,45,19,40],[68,67,38,38,21,56,40,45,66,33,38,3,20,56,52,10,18,34,55,70,24,31,7],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_6 := arithmetic_71_6.val
 
-def case_71_7 : CaseData :=
-  ⟨71,7,7,0,3,[1, 9, 38, 51, 25, 56, 67, 46, 67, 32, 4, 70, 31, 11, 7, 16, 35, 20, 19, 13, 55, 9, 26, 34],[26, 47, 20, 55, 17, 59, 9, 49, 42, 64, 21, 57, 19, 20, 40, 49, 62, 36, 46, 5, 17, 62, 45, 44],[0, 8, 44, 8, 20, 13, 35, 10, 7, 45, 49, 38, 1, 61, 37, 53, 3, 35, 16, 45, 39, 48],[61, 26, 60, 2, 64, 28, 24, 49, 0, 32, 9, 10, 61, 70, 36, 47, 35, 18, 47, 68, 12, 21],[47]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_7 : case_71_7.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_7 : { c : CaseData // c.arith } :=
+  ⟨⟨71,7,7,0,3,[1,9,38,51,25,56,67,46,67,32,4,70,31,11,7,16,35,20,19,13,55,9,26,34],[26,47,20,55,17,59,9,49,42,64,21,57,19,20,40,49,62,36,46,5,17,62,45,44],[0,8,44,8,20,13,35,10,7,45,49,38,1,61,37,53,3,35,16,45,39,48],[61,26,60,2,64,28,24,49,0,32,9,10,61,70,36,47,35,18,47,68,12,21],[47]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_7 := arithmetic_71_7.val
 
-def case_71_8 : CaseData :=
-  ⟨71,8,7,0,3,[63, 32, 50, 11, 13, 2, 20, 1, 64, 56, 45, 15, 29, 6, 11, 4, 22, 11, 31, 14, 18, 43, 60, 12],[11, 49, 58, 44, 3, 70, 27, 40, 53, 0, 42, 63, 27, 35, 0, 54, 64, 26, 21, 69, 56, 28, 0, 40],[9, 27, 67, 54, 30, 55, 52, 67, 58, 47, 38, 51, 17, 37, 48, 4, 50, 26, 65, 0, 6, 19, 53],[26, 39, 38, 47, 47, 22, 54, 6, 5, 6, 27, 1, 51, 66, 64, 4, 20, 65, 10, 2, 30, 0, 48],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_8 : case_71_8.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_8 : { c : CaseData // c.arith } :=
+  ⟨⟨71,8,7,0,3,[63,32,50,11,13,2,20,1,64,56,45,15,29,6,11,4,22,11,31,14,18,43,60,12],[11,49,58,44,3,70,27,40,53,0,42,63,27,35,0,54,64,26,21,69,56,28,0,40],[9,27,67,54,30,55,52,67,58,47,38,51,17,37,48,4,50,26,65,0,6,19,53],[26,39,38,47,47,22,54,6,5,6,27,1,51,66,64,4,20,65,10,2,30,0,48],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_8 := arithmetic_71_8.val
 
-def case_71_9 : CaseData :=
-  ⟨71,9,7,0,3,[29, 7, 0, 0, 27, 41, 56, 11, 57, 69, 51, 24, 10, 37, 45, 53, 52, 53, 44, 48, 3, 6, 50, 14],[31, 57, 21, 55, 63, 58, 13, 52, 57, 17, 65, 36, 49, 10, 21, 12, 44, 5, 37, 34, 65, 51, 3, 28],[35, 49, 70, 70, 37, 52, 58, 5, 42, 29, 46, 0, 35, 14, 56, 23, 31, 64, 50, 21, 23, 54, 22],[36, 61, 48, 23, 66, 59, 64, 55, 56, 1, 19, 18, 9, 67, 69, 27, 43, 26, 21, 70, 34, 49, 60],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_9 : case_71_9.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_9 : { c : CaseData // c.arith } :=
+  ⟨⟨71,9,7,0,3,[29,7,0,0,27,41,56,11,57,69,51,24,10,37,45,53,52,53,44,48,3,6,50,14],[31,57,21,55,63,58,13,52,57,17,65,36,49,10,21,12,44,5,37,34,65,51,3,28],[35,49,70,70,37,52,58,5,42,29,46,0,35,14,56,23,31,64,50,21,23,54,22],[36,61,48,23,66,59,64,55,56,1,19,18,9,67,69,27,43,26,21,70,34,49,60],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_9 := arithmetic_71_9.val
 
-def case_71_10 : CaseData :=
-  ⟨71,10,7,0,3,[21, 66, 36, 4, 18, 58, 16, 61, 60, 38, 33, 65, 56, 2, 0, 0, 57, 48, 55, 38, 38, 19, 2, 29],[11, 46, 29, 37, 62, 14, 46, 69, 39, 25, 3, 16, 29, 11, 16, 38, 60, 70, 0, 52, 11, 55, 25, 14],[26, 9, 17, 22, 22, 60, 63, 44, 16, 3, 50, 54, 42, 18, 5, 25, 56, 39, 15, 14, 44, 47, 21],[15, 61, 5, 69, 69, 61, 51, 56, 48, 28, 62, 17, 62, 40, 35, 58, 13, 9, 30, 13, 70, 61, 63],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_10 : case_71_10.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_10 : { c : CaseData // c.arith } :=
+  ⟨⟨71,10,7,0,3,[21,66,36,4,18,58,16,61,60,38,33,65,56,2,0,0,57,48,55,38,38,19,2,29],[11,46,29,37,62,14,46,69,39,25,3,16,29,11,16,38,60,70,0,52,11,55,25,14],[26,9,17,22,22,60,63,44,16,3,50,54,42,18,5,25,56,39,15,14,44,47,21],[15,61,5,69,69,61,51,56,48,28,62,17,62,40,35,58,13,9,30,13,70,61,63],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_10 := arithmetic_71_10.val
 
-def case_71_11 : CaseData :=
-  ⟨71,11,7,0,3,[2, 59, 70, 9, 30, 18, 37, 40, 20, 19, 61, 30, 37, 9, 16, 3, 27, 69, 37, 19, 58, 52, 49, 9],[7, 18, 68, 48, 36, 70, 32, 52, 60, 2, 17, 17, 56, 65, 65, 49, 52, 5, 59, 1, 41, 31, 22, 60],[66, 25, 5, 54, 21, 25, 25, 55, 35, 25, 49, 35, 61, 61, 67, 9, 8, 25, 45, 41, 11, 28, 44],[32, 44, 63, 26, 37, 40, 53, 38, 32, 53, 34, 33, 28, 60, 10, 65, 63, 69, 2, 13, 31, 65, 36],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_11 : case_71_11.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_11 : { c : CaseData // c.arith } :=
+  ⟨⟨71,11,7,0,3,[2,59,70,9,30,18,37,40,20,19,61,30,37,9,16,3,27,69,37,19,58,52,49,9],[7,18,68,48,36,70,32,52,60,2,17,17,56,65,65,49,52,5,59,1,41,31,22,60],[66,25,5,54,21,25,25,55,35,25,49,35,61,61,67,9,8,25,45,41,11,28,44],[32,44,63,26,37,40,53,38,32,53,34,33,28,60,10,65,63,69,2,13,31,65,36],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_11 := arithmetic_71_11.val
 
-def case_71_12 : CaseData :=
-  ⟨71,12,7,0,3,[34, 4, 41, 19, 56, 70, 37, 39, 2, 67, 65, 7, 6, 48, 47, 38, 28, 15, 34, 70, 10, 28, 41, 4],[5, 34, 70, 63, 14, 68, 57, 34, 11, 41, 43, 19, 21, 49, 17, 13, 16, 50, 26, 46, 22, 48, 69, 15],[24, 12, 43, 3, 54, 25, 51, 64, 45, 14, 46, 39, 32, 37, 46, 47, 23, 58, 19, 70, 22, 8, 39],[50, 42, 35, 32, 29, 42, 8, 70, 21, 28, 47, 19, 2, 0, 52, 16, 19, 48, 66, 30, 47, 12, 18],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_12 : case_71_12.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_12 : { c : CaseData // c.arith } :=
+  ⟨⟨71,12,7,0,3,[34,4,41,19,56,70,37,39,2,67,65,7,6,48,47,38,28,15,34,70,10,28,41,4],[5,34,70,63,14,68,57,34,11,41,43,19,21,49,17,13,16,50,26,46,22,48,69,15],[24,12,43,3,54,25,51,64,45,14,46,39,32,37,46,47,23,58,19,70,22,8,39],[50,42,35,32,29,42,8,70,21,28,47,19,2,0,52,16,19,48,66,30,47,12,18],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_12 := arithmetic_71_12.val
 
-def case_71_13 : CaseData :=
-  ⟨71,13,7,0,3,[28, 57, 24, 70, 55, 41, 13, 26, 54, 69, 3, 16, 56, 15, 55, 29, 19, 31, 0, 0, 39, 41, 26, 52],[10, 46, 8, 31, 49, 22, 42, 29, 60, 25, 5, 29, 34, 49, 12, 4, 43, 35, 54, 2, 28, 64, 35, 30],[15, 51, 40, 58, 15, 40, 9, 14, 22, 22, 53, 48, 28, 63, 61, 27, 1, 19, 61, 54, 39, 0, 14],[22, 61, 37, 18, 60, 0, 13, 32, 32, 15, 15, 39, 59, 65, 10, 10, 44, 51, 19, 67, 22, 43, 42],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_13 : case_71_13.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_13 : { c : CaseData // c.arith } :=
+  ⟨⟨71,13,7,0,3,[28,57,24,70,55,41,13,26,54,69,3,16,56,15,55,29,19,31,0,0,39,41,26,52],[10,46,8,31,49,22,42,29,60,25,5,29,34,49,12,4,43,35,54,2,28,64,35,30],[15,51,40,58,15,40,9,14,22,22,53,48,28,63,61,27,1,19,61,54,39,0,14],[22,61,37,18,60,0,13,32,32,15,15,39,59,65,10,10,44,51,19,67,22,43,42],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_13 := arithmetic_71_13.val
 
-def case_71_14 : CaseData :=
-  ⟨71,14,7,0,3,[47, 66, 24, 38, 70, 14, 26, 67, 30, 23, 55, 7, 47, 44, 27, 51, 62, 53, 5, 44, 64, 43, 30, 5],[10, 40, 70, 69, 6, 37, 66, 64, 2, 31, 48, 5, 46, 7, 35, 13, 4, 10, 18, 51, 32, 48, 63, 46],[30, 51, 20, 19, 8, 57, 6, 66, 13, 60, 36, 16, 27, 64, 29, 47, 69, 16, 68, 52, 2, 28, 8],[65, 62, 44, 60, 46, 4, 50, 46, 63, 39, 16, 6, 29, 17, 29, 8, 48, 20, 29, 13, 32, 34, 30],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_14 : case_71_14.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_14 : { c : CaseData // c.arith } :=
+  ⟨⟨71,14,7,0,3,[47,66,24,38,70,14,26,67,30,23,55,7,47,44,27,51,62,53,5,44,64,43,30,5],[10,40,70,69,6,37,66,64,2,31,48,5,46,7,35,13,4,10,18,51,32,48,63,46],[30,51,20,19,8,57,6,66,13,60,36,16,27,64,29,47,69,16,68,52,2,28,8],[65,62,44,60,46,4,50,46,63,39,16,6,29,17,29,8,48,20,29,13,32,34,30],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_14 := arithmetic_71_14.val
 
-def case_71_15 : CaseData :=
-  ⟨71,15,7,0,3,[55, 67, 32, 36, 14, 20, 33, 27, 34, 50, 56, 51, 67, 48, 45, 52, 59, 37, 41, 0, 14, 70, 16, 55],[2, 58, 66, 17, 60, 14, 12, 10, 53, 9, 10, 69, 55, 13, 42, 48, 70, 31, 58, 18, 49, 67, 46, 26],[43, 9, 51, 66, 43, 16, 32, 55, 68, 48, 34, 28, 51, 31, 3, 4, 40, 8, 34, 23, 3, 27, 60],[25, 1, 20, 58, 37, 65, 35, 62, 52, 16, 57, 11, 37, 0, 65, 7, 22, 52, 52, 25, 66, 32, 26],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_15 : case_71_15.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_15 : { c : CaseData // c.arith } :=
+  ⟨⟨71,15,7,0,3,[55,67,32,36,14,20,33,27,34,50,56,51,67,48,45,52,59,37,41,0,14,70,16,55],[2,58,66,17,60,14,12,10,53,9,10,69,55,13,42,48,70,31,58,18,49,67,46,26],[43,9,51,66,43,16,32,55,68,48,34,28,51,31,3,4,40,8,34,23,3,27,60],[25,1,20,58,37,65,35,62,52,16,57,11,37,0,65,7,22,52,52,25,66,32,26],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_15 := arithmetic_71_15.val
 
-def case_71_16 : CaseData :=
-  ⟨71,16,7,0,3,[42, 62, 52, 54, 49, 22, 18, 24, 42, 35, 56, 58, 23, 21, 67, 62, 54, 66, 37, 56, 34, 40, 36, 68],[43, 15, 39, 7, 55, 19, 19, 19, 22, 54, 39, 15, 13, 31, 7, 57, 0, 40, 25, 65, 51, 67, 49, 26],[42, 62, 65, 27, 5, 66, 43, 38, 27, 25, 13, 32, 59, 41, 51, 59, 48, 28, 26, 49, 41, 58, 17],[30, 55, 62, 44, 54, 45, 59, 2, 67, 35, 45, 30, 48, 41, 1, 3, 35, 23, 66, 7, 57, 43, 32],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_16 : case_71_16.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_16 : { c : CaseData // c.arith } :=
+  ⟨⟨71,16,7,0,3,[42,62,52,54,49,22,18,24,42,35,56,58,23,21,67,62,54,66,37,56,34,40,36,68],[43,15,39,7,55,19,19,19,22,54,39,15,13,31,7,57,0,40,25,65,51,67,49,26],[42,62,65,27,5,66,43,38,27,25,13,32,59,41,51,59,48,28,26,49,41,58,17],[30,55,62,44,54,45,59,2,67,35,45,30,48,41,1,3,35,23,66,7,57,43,32],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_16 := arithmetic_71_16.val
 
-def case_71_17 : CaseData :=
-  ⟨71,17,7,0,3,[44, 41, 63, 28, 9, 30, 51, 34, 1, 61, 0, 19, 16, 61, 21, 13, 2, 17, 10, 31, 65, 56, 52, 35],[45, 0, 33, 10, 29, 43, 29, 43, 65, 21, 32, 24, 52, 14, 66, 2, 6, 17, 67, 18, 37, 42, 22, 44],[8, 60, 4, 6, 41, 51, 39, 3, 18, 38, 44, 34, 38, 31, 63, 24, 58, 68, 58, 48, 57, 31, 62],[49, 65, 0, 67, 69, 67, 16, 70, 38, 11, 15, 36, 36, 36, 49, 12, 12, 43, 64, 37, 66, 30, 12],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_17 : case_71_17.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_17 : { c : CaseData // c.arith } :=
+  ⟨⟨71,17,7,0,3,[44,41,63,28,9,30,51,34,1,61,0,19,16,61,21,13,2,17,10,31,65,56,52,35],[45,0,33,10,29,43,29,43,65,21,32,24,52,14,66,2,6,17,67,18,37,42,22,44],[8,60,4,6,41,51,39,3,18,38,44,34,38,31,63,24,58,68,58,48,57,31,62],[49,65,0,67,69,67,16,70,38,11,15,36,36,36,49,12,12,43,64,37,66,30,12],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_17 := arithmetic_71_17.val
 
-def case_71_18 : CaseData :=
-  ⟨71,18,7,1,3,[67, 55, 37, 58, 59, 52, 31, 23, 24, 34, 61, 24, 10, 45, 56, 31, 28, 32, 15, 30, 50, 23, 3, 42],[47, 37, 37, 51, 63, 40, 46, 53, 41, 12, 25, 8, 35, 0, 4, 55, 70, 24, 69, 57, 35, 57, 17, 59],[45, 29, 60, 58, 5, 33, 63, 27, 44, 30, 34, 17, 48, 17, 62, 7, 16, 18, 11, 22, 7, 37, 43],[25, 54, 8, 4, 48, 33, 46, 63, 59, 9, 7, 57, 21, 64, 8, 8, 22, 67, 5, 47, 20, 31, 44],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_18 : case_71_18.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_18 : { c : CaseData // c.arith } :=
+  ⟨⟨71,18,7,1,3,[67,55,37,58,59,52,31,23,24,34,61,24,10,45,56,31,28,32,15,30,50,23,3,42],[47,37,37,51,63,40,46,53,41,12,25,8,35,0,4,55,70,24,69,57,35,57,17,59],[45,29,60,58,5,33,63,27,44,30,34,17,48,17,62,7,16,18,11,22,7,37,43],[25,54,8,4,48,33,46,63,59,9,7,57,21,64,8,8,22,67,5,47,20,31,44],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_18 := arithmetic_71_18.val
 
-def case_71_19 : CaseData :=
-  ⟨71,19,7,0,3,[17, 38, 44, 9, 35, 54, 34, 11, 7, 30, 43, 6, 53, 22, 54, 3, 25, 52, 4, 46, 26, 15, 22, 26],[6, 68, 0, 41, 51, 47, 35, 3, 17, 41, 3, 33, 14, 28, 27, 59, 51, 43, 53, 16, 6, 62, 64, 3],[42, 67, 58, 29, 6, 26, 64, 19, 52, 34, 20, 41, 6, 15, 45, 6, 22, 66, 62, 35, 22, 61, 69],[35, 35, 32, 51, 32, 69, 9, 8, 50, 31, 65, 15, 32, 56, 28, 8, 51, 12, 22, 69, 2, 55, 41],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_19 : case_71_19.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_19 : { c : CaseData // c.arith } :=
+  ⟨⟨71,19,7,0,3,[17,38,44,9,35,54,34,11,7,30,43,6,53,22,54,3,25,52,4,46,26,15,22,26],[6,68,0,41,51,47,35,3,17,41,3,33,14,28,27,59,51,43,53,16,6,62,64,3],[42,67,58,29,6,26,64,19,52,34,20,41,6,15,45,6,22,66,62,35,22,61,69],[35,35,32,51,32,69,9,8,50,31,65,15,32,56,28,8,51,12,22,69,2,55,41],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_19 := arithmetic_71_19.val
 
-def case_71_20 : CaseData :=
-  ⟨71,20,7,0,3,[46, 65, 2, 35, 26, 45, 46, 7, 68, 35, 46, 2, 50, 31, 58, 62, 40, 13, 44, 27, 6, 8, 39, 63],[20, 50, 17, 12, 34, 15, 17, 55, 68, 25, 31, 53, 70, 67, 11, 39, 69, 65, 29, 32, 45, 68, 44, 10],[11, 48, 5, 24, 19, 18, 66, 21, 49, 12, 57, 4, 32, 19, 56, 65, 59, 38, 21, 44, 44, 1, 30],[28, 43, 48, 40, 41, 61, 38, 12, 57, 57, 23, 65, 10, 27, 19, 68, 17, 44, 33, 43, 66, 48, 24],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_20 : case_71_20.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_20 : { c : CaseData // c.arith } :=
+  ⟨⟨71,20,7,0,3,[46,65,2,35,26,45,46,7,68,35,46,2,50,31,58,62,40,13,44,27,6,8,39,63],[20,50,17,12,34,15,17,55,68,25,31,53,70,67,11,39,69,65,29,32,45,68,44,10],[11,48,5,24,19,18,66,21,49,12,57,4,32,19,56,65,59,38,21,44,44,1,30],[28,43,48,40,41,61,38,12,57,57,23,65,10,27,19,68,17,44,33,43,66,48,24],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_20 := arithmetic_71_20.val
 
-def case_71_21 : CaseData :=
-  ⟨71,21,7,0,3,[52, 23, 5, 47, 57, 49, 51, 25, 8, 64, 48, 28, 23, 21, 50, 35, 68, 56, 58, 59, 48, 17, 32, 8],[42, 2, 44, 36, 53, 35, 45, 43, 60, 43, 61, 64, 60, 36, 20, 68, 51, 44, 43, 3, 60, 32, 61, 14],[24, 67, 45, 8, 53, 48, 35, 7, 4, 21, 9, 49, 30, 5, 69, 58, 34, 14, 28, 60, 6, 24, 30],[43, 54, 38, 45, 11, 0, 58, 46, 34, 63, 43, 18, 23, 70, 24, 20, 28, 56, 23, 33, 56, 4, 64],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_21 : case_71_21.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_21 : { c : CaseData // c.arith } :=
+  ⟨⟨71,21,7,0,3,[52,23,5,47,57,49,51,25,8,64,48,28,23,21,50,35,68,56,58,59,48,17,32,8],[42,2,44,36,53,35,45,43,60,43,61,64,60,36,20,68,51,44,43,3,60,32,61,14],[24,67,45,8,53,48,35,7,4,21,9,49,30,5,69,58,34,14,28,60,6,24,30],[43,54,38,45,11,0,58,46,34,63,43,18,23,70,24,20,28,56,23,33,56,4,64],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_21 := arithmetic_71_21.val
 
-def case_71_22 : CaseData :=
-  ⟨71,22,7,0,3,[34, 37, 62, 4, 62, 2, 39, 30, 32, 3, 31, 22, 4, 66, 15, 31, 10, 34, 12, 46, 7, 46, 57, 50],[56, 1, 57, 68, 23, 69, 51, 62, 62, 13, 35, 40, 9, 36, 43, 12, 47, 52, 44, 34, 16, 31, 22, 36],[22, 18, 33, 64, 38, 33, 7, 0, 26, 0, 47, 5, 9, 51, 48, 5, 26, 58, 23, 15, 62, 31, 28],[64, 52, 45, 7, 49, 48, 31, 13, 35, 1, 30, 57, 15, 10, 52, 3, 27, 19, 13, 57, 47, 42, 40],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_22 : case_71_22.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_22 : { c : CaseData // c.arith } :=
+  ⟨⟨71,22,7,0,3,[34,37,62,4,62,2,39,30,32,3,31,22,4,66,15,31,10,34,12,46,7,46,57,50],[56,1,57,68,23,69,51,62,62,13,35,40,9,36,43,12,47,52,44,34,16,31,22,36],[22,18,33,64,38,33,7,0,26,0,47,5,9,51,48,5,26,58,23,15,62,31,28],[64,52,45,7,49,48,31,13,35,1,30,57,15,10,52,3,27,19,13,57,47,42,40],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_22 := arithmetic_71_22.val
 
-def case_71_23 : CaseData :=
-  ⟨71,23,7,0,3,[65, 67, 43, 16, 52, 50, 21, 68, 59, 9, 44, 19, 66, 1, 57, 51, 12, 30, 40, 17, 46, 39, 46, 51],[61, 33, 49, 1, 54, 25, 9, 40, 65, 54, 23, 44, 68, 18, 60, 61, 21, 65, 20, 28, 52, 56, 51, 45],[41, 61, 56, 31, 13, 44, 7, 9, 41, 51, 22, 21, 49, 61, 70, 38, 37, 59, 38, 54, 63, 17, 31],[25, 65, 8, 45, 37, 22, 3, 45, 17, 14, 16, 20, 28, 25, 70, 33, 28, 56, 26, 49, 47, 16, 69],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_23 : case_71_23.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_23 : { c : CaseData // c.arith } :=
+  ⟨⟨71,23,7,0,3,[65,67,43,16,52,50,21,68,59,9,44,19,66,1,57,51,12,30,40,17,46,39,46,51],[61,33,49,1,54,25,9,40,65,54,23,44,68,18,60,61,21,65,20,28,52,56,51,45],[41,61,56,31,13,44,7,9,41,51,22,21,49,61,70,38,37,59,38,54,63,17,31],[25,65,8,45,37,22,3,45,17,14,16,20,28,25,70,33,28,56,26,49,47,16,69],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_23 := arithmetic_71_23.val
 
-def case_71_24 : CaseData :=
-  ⟨71,24,7,0,3,[29, 24, 47, 69, 36, 30, 66, 44, 39, 8, 61, 24, 17, 53, 19, 37, 41, 37, 18, 28, 62, 44, 20, 35],[3, 9, 32, 4, 25, 29, 37, 7, 1, 25, 60, 33, 5, 68, 69, 36, 69, 41, 33, 56, 1, 27, 58, 51],[56, 50, 69, 5, 68, 61, 9, 48, 35, 14, 52, 3, 3, 28, 65, 64, 42, 18, 51, 68, 48, 69, 18],[27, 29, 0, 36, 4, 65, 16, 24, 59, 40, 25, 28, 36, 68, 20, 2, 57, 62, 32, 1, 60, 10, 67],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_24 : case_71_24.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_24 : { c : CaseData // c.arith } :=
+  ⟨⟨71,24,7,0,3,[29,24,47,69,36,30,66,44,39,8,61,24,17,53,19,37,41,37,18,28,62,44,20,35],[3,9,32,4,25,29,37,7,1,25,60,33,5,68,69,36,69,41,33,56,1,27,58,51],[56,50,69,5,68,61,9,48,35,14,52,3,3,28,65,64,42,18,51,68,48,69,18],[27,29,0,36,4,65,16,24,59,40,25,28,36,68,20,2,57,62,32,1,60,10,67],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_24 := arithmetic_71_24.val
 
-def case_71_25 : CaseData :=
-  ⟨71,25,7,0,3,[27, 20, 25, 22, 8, 0, 1, 18, 26, 28, 14, 49, 49, 9, 55, 48, 13, 43, 26, 56, 25, 39, 65, 23],[31, 48, 15, 25, 18, 67, 61, 70, 9, 20, 36, 47, 37, 19, 65, 48, 13, 25, 56, 11, 31, 17, 36, 38],[45, 6, 50, 11, 57, 70, 66, 66, 51, 65, 57, 12, 60, 10, 22, 39, 65, 49, 47, 22, 68, 16, 67],[41, 58, 54, 24, 12, 68, 50, 54, 24, 0, 37, 1, 64, 50, 27, 55, 36, 43, 50, 50, 28, 46, 51],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_25 : case_71_25.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_25 : { c : CaseData // c.arith } :=
+  ⟨⟨71,25,7,0,3,[27,20,25,22,8,0,1,18,26,28,14,49,49,9,55,48,13,43,26,56,25,39,65,23],[31,48,15,25,18,67,61,70,9,20,36,47,37,19,65,48,13,25,56,11,31,17,36,38],[45,6,50,11,57,70,66,66,51,65,57,12,60,10,22,39,65,49,47,22,68,16,67],[41,58,54,24,12,68,50,54,24,0,37,1,64,50,27,55,36,43,50,50,28,46,51],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_25 := arithmetic_71_25.val
 
-def case_71_26 : CaseData :=
-  ⟨71,26,7,0,3,[50, 5, 10, 65, 11, 38, 14, 7, 24, 0, 66, 9, 53, 42, 46, 34, 63, 36, 45, 45, 47, 33, 5, 5],[48, 34, 70, 50, 2, 62, 19, 46, 53, 4, 25, 33, 63, 68, 3, 17, 44, 0, 20, 38, 37, 28, 62, 18],[39, 21, 43, 41, 24, 59, 50, 0, 25, 12, 56, 45, 27, 32, 68, 63, 35, 68, 70, 45, 13, 42, 64],[23, 48, 9, 29, 1, 69, 2, 7, 0, 10, 4, 49, 14, 1, 70, 7, 38, 0, 2, 50, 17, 9, 69],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_26 : case_71_26.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_26 : { c : CaseData // c.arith } :=
+  ⟨⟨71,26,7,0,3,[50,5,10,65,11,38,14,7,24,0,66,9,53,42,46,34,63,36,45,45,47,33,5,5],[48,34,70,50,2,62,19,46,53,4,25,33,63,68,3,17,44,0,20,38,37,28,62,18],[39,21,43,41,24,59,50,0,25,12,56,45,27,32,68,63,35,68,70,45,13,42,64],[23,48,9,29,1,69,2,7,0,10,4,49,14,1,70,7,38,0,2,50,17,9,69],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_26 := arithmetic_71_26.val
 
-def case_71_27 : CaseData :=
-  ⟨71,27,7,0,3,[42, 43, 30, 60, 24, 38, 26, 11, 29, 3, 57, 54, 29, 48, 17, 29, 42, 6, 68, 4, 69, 30, 64, 42],[38, 38, 4, 38, 47, 61, 31, 38, 32, 35, 8, 19, 9, 64, 62, 46, 49, 43, 54, 22, 23, 61, 1, 61],[21, 60, 17, 31, 12, 57, 4, 31, 67, 70, 18, 58, 58, 47, 60, 46, 67, 15, 3, 28, 57, 60, 11],[31, 34, 65, 56, 65, 47, 35, 48, 42, 7, 37, 42, 47, 18, 38, 52, 1, 68, 34, 7, 35, 70, 32],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_27 : case_71_27.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_27 : { c : CaseData // c.arith } :=
+  ⟨⟨71,27,7,0,3,[42,43,30,60,24,38,26,11,29,3,57,54,29,48,17,29,42,6,68,4,69,30,64,42],[38,38,4,38,47,61,31,38,32,35,8,19,9,64,62,46,49,43,54,22,23,61,1,61],[21,60,17,31,12,57,4,31,67,70,18,58,58,47,60,46,67,15,3,28,57,60,11],[31,34,65,56,65,47,35,48,42,7,37,42,47,18,38,52,1,68,34,7,35,70,32],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_27 := arithmetic_71_27.val
 
-def case_71_28 : CaseData :=
-  ⟨71,28,7,0,3,[7, 18, 17, 43, 63, 61, 67, 68, 70, 33, 41, 47, 28, 3, 45, 33, 0, 49, 25, 28, 12, 46, 20, 59],[32, 52, 4, 35, 25, 19, 19, 36, 7, 61, 21, 70, 44, 11, 30, 23, 4, 60, 62, 58, 21, 25, 25, 3],[69, 31, 35, 63, 19, 18, 53, 4, 22, 41, 66, 50, 50, 68, 1, 65, 14, 70, 14, 45, 39, 55, 22],[16, 46, 39, 17, 24, 69, 18, 65, 30, 59, 0, 11, 22, 68, 37, 19, 11, 24, 47, 36, 6, 50, 17],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_28 : case_71_28.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_28 : { c : CaseData // c.arith } :=
+  ⟨⟨71,28,7,0,3,[7,18,17,43,63,61,67,68,70,33,41,47,28,3,45,33,0,49,25,28,12,46,20,59],[32,52,4,35,25,19,19,36,7,61,21,70,44,11,30,23,4,60,62,58,21,25,25,3],[69,31,35,63,19,18,53,4,22,41,66,50,50,68,1,65,14,70,14,45,39,55,22],[16,46,39,17,24,69,18,65,30,59,0,11,22,68,37,19,11,24,47,36,6,50,17],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_28 := arithmetic_71_28.val
 
-def case_71_29 : CaseData :=
-  ⟨71,29,7,0,3,[70, 9, 32, 24, 42, 38, 44, 19, 9, 29, 43, 34, 56, 68, 27, 13, 30, 52, 11, 40, 66, 42, 10, 57],[55, 63, 33, 50, 1, 27, 13, 48, 23, 40, 32, 24, 47, 31, 64, 19, 60, 63, 50, 5, 1, 16, 53, 70],[59, 68, 63, 1, 39, 13, 4, 44, 14, 10, 1, 22, 1, 8, 8, 7, 49, 64, 37, 58, 4, 54, 64],[14, 53, 26, 5, 4, 38, 44, 48, 39, 27, 6, 28, 32, 43, 54, 68, 64, 29, 10, 31, 27, 37, 27],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_29 : case_71_29.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_29 : { c : CaseData // c.arith } :=
+  ⟨⟨71,29,7,0,3,[70,9,32,24,42,38,44,19,9,29,43,34,56,68,27,13,30,52,11,40,66,42,10,57],[55,63,33,50,1,27,13,48,23,40,32,24,47,31,64,19,60,63,50,5,1,16,53,70],[59,68,63,1,39,13,4,44,14,10,1,22,1,8,8,7,49,64,37,58,4,54,64],[14,53,26,5,4,38,44,48,39,27,6,28,32,43,54,68,64,29,10,31,27,37,27],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_29 := arithmetic_71_29.val
 
-def case_71_31 : CaseData :=
-  ⟨71,31,7,0,3,[13, 2, 15, 63, 41, 59, 23, 48, 69, 59, 64, 66, 69, 48, 25, 53, 42, 14, 26, 13, 49, 53, 1, 10],[48, 19, 2, 47, 64, 8, 6, 37, 58, 7, 58, 70, 48, 58, 47, 56, 56, 45, 69, 47, 23, 14, 44, 69],[61, 61, 55, 55, 36, 29, 25, 43, 10, 27, 56, 14, 25, 10, 25, 3, 43, 41, 8, 28, 29, 45, 49],[19, 3, 34, 29, 6, 60, 68, 25, 52, 34, 53, 62, 15, 17, 21, 61, 21, 23, 29, 46, 18, 66, 32],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_31 : case_71_31.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_31 : { c : CaseData // c.arith } :=
+  ⟨⟨71,31,7,0,3,[13,2,15,63,41,59,23,48,69,59,64,66,69,48,25,53,42,14,26,13,49,53,1,10],[48,19,2,47,64,8,6,37,58,7,58,70,48,58,47,56,56,45,69,47,23,14,44,69],[61,61,55,55,36,29,25,43,10,27,56,14,25,10,25,3,43,41,8,28,29,45,49],[19,3,34,29,6,60,68,25,52,34,53,62,15,17,21,61,21,23,29,46,18,66,32],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_31 := arithmetic_71_31.val
 
-def case_71_32 : CaseData :=
-  ⟨71,32,7,0,3,[1, 7, 32, 47, 49, 44, 2, 42, 57, 49, 52, 55, 40, 45, 39, 9, 67, 40, 12, 53, 52, 39, 53, 1],[31, 43, 56, 41, 44, 47, 64, 23, 48, 29, 28, 12, 0, 36, 47, 67, 65, 44, 45, 64, 66, 37, 70, 55],[1, 19, 33, 69, 11, 27, 1, 32, 10, 69, 29, 64, 28, 39, 58, 68, 6, 28, 14, 22, 50, 53, 50],[0, 61, 51, 15, 10, 36, 43, 15, 33, 12, 63, 31, 33, 69, 4, 39, 27, 26, 25, 64, 13, 4, 12],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_32 : case_71_32.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_32 : { c : CaseData // c.arith } :=
+  ⟨⟨71,32,7,0,3,[1,7,32,47,49,44,2,42,57,49,52,55,40,45,39,9,67,40,12,53,52,39,53,1],[31,43,56,41,44,47,64,23,48,29,28,12,0,36,47,67,65,44,45,64,66,37,70,55],[1,19,33,69,11,27,1,32,10,69,29,64,28,39,58,68,6,28,14,22,50,53,50],[0,61,51,15,10,36,43,15,33,12,63,31,33,69,4,39,27,26,25,64,13,4,12],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_32 := arithmetic_71_32.val
 
-def case_71_33 : CaseData :=
-  ⟨71,33,7,0,3,[51, 56, 21, 9, 37, 9, 7, 32, 67, 32, 37, 19, 23, 34, 62, 40, 46, 4, 49, 41, 47, 24, 65, 2],[44, 58, 20, 58, 7, 20, 48, 29, 39, 65, 43, 52, 15, 27, 9, 20, 48, 49, 61, 18, 29, 7, 25, 20],[33, 10, 31, 18, 1, 3, 40, 42, 64, 7, 55, 44, 53, 50, 27, 8, 8, 49, 13, 8, 8, 27, 48],[36, 70, 69, 50, 12, 26, 57, 21, 33, 4, 7, 57, 49, 32, 34, 3, 18, 2, 54, 0, 7, 39, 52],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_33 : case_71_33.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_33 : { c : CaseData // c.arith } :=
+  ⟨⟨71,33,7,0,3,[51,56,21,9,37,9,7,32,67,32,37,19,23,34,62,40,46,4,49,41,47,24,65,2],[44,58,20,58,7,20,48,29,39,65,43,52,15,27,9,20,48,49,61,18,29,7,25,20],[33,10,31,18,1,3,40,42,64,7,55,44,53,50,27,8,8,49,13,8,8,27,48],[36,70,69,50,12,26,57,21,33,4,7,57,49,32,34,3,18,2,54,0,7,39,52],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_33 := arithmetic_71_33.val
 
-def case_71_34 : CaseData :=
-  ⟨71,34,7,0,3,[33, 49, 1, 7, 40, 6, 7, 59, 17, 66, 30, 15, 2, 52, 62, 22, 23, 15, 27, 62, 3, 30, 36, 17],[69, 62, 62, 63, 37, 38, 66, 68, 62, 21, 35, 65, 9, 67, 12, 1, 39, 24, 69, 54, 56, 12, 15, 18],[25, 59, 34, 64, 50, 41, 41, 51, 60, 16, 43, 70, 54, 64, 64, 68, 14, 2, 23, 55, 61, 62, 14],[57, 16, 22, 45, 7, 69, 10, 68, 45, 30, 62, 2, 60, 37, 5, 55, 24, 3, 32, 66, 59, 52, 42],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_34 : case_71_34.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_34 : { c : CaseData // c.arith } :=
+  ⟨⟨71,34,7,0,3,[33,49,1,7,40,6,7,59,17,66,30,15,2,52,62,22,23,15,27,62,3,30,36,17],[69,62,62,63,37,38,66,68,62,21,35,65,9,67,12,1,39,24,69,54,56,12,15,18],[25,59,34,64,50,41,41,51,60,16,43,70,54,64,64,68,14,2,23,55,61,62,14],[57,16,22,45,7,69,10,68,45,30,62,2,60,37,5,55,24,3,32,66,59,52,42],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_34 := arithmetic_71_34.val
 
-def case_71_35 : CaseData :=
-  ⟨71,35,7,0,3,[3, 35, 63, 10, 59, 41, 37, 32, 61, 12, 44, 14, 49, 15, 59, 2, 28, 34, 13, 6, 54, 70, 16, 24],[44, 38, 21, 20, 2, 12, 58, 46, 55, 53, 17, 27, 30, 66, 21, 61, 66, 42, 56, 41, 29, 61, 67, 64],[43, 7, 21, 41, 5, 47, 68, 27, 23, 61, 44, 54, 1, 27, 50, 37, 46, 50, 25, 21, 37, 19, 46],[10, 18, 16, 58, 5, 42, 45, 44, 19, 33, 57, 1, 70, 14, 65, 60, 59, 54, 19, 47, 5, 28, 36],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_71_35 : case_71_35.arith := by unfold CaseData.arith; decide
+private def arithmetic_71_35 : { c : CaseData // c.arith } :=
+  ⟨⟨71,35,7,0,3,[3,35,63,10,59,41,37,32,61,12,44,14,49,15,59,2,28,34,13,6,54,70,16,24],[44,38,21,20,2,12,58,46,55,53,17,27,30,66,21,61,66,42,56,41,29,61,67,64],[43,7,21,41,5,47,68,27,23,61,44,54,1,27,50,37,46,50,25,21,37,19,46],[10,18,16,58,5,42,45,44,19,33,57,1,70,14,65,60,59,54,19,47,5,28,36],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_71_35 := arithmetic_71_35.val
 
-def case_211_30 : CaseData :=
-  ⟨211,30,2,0,3,[194, 93, 12, 108, 66, 119, 40, 181, 93, 33, 192, 85, 117, 12, 167, 49, 154, 108, 155, 104, 155, 70, 100, 177],[96, 165, 173, 133, 82, 120, 104, 138, 2, 179, 135, 3, 35, 37, 34, 77, 79, 39, 186, 52, 63, 178, 126, 77],[139, 179, 117, 150, 141, 152, 55, 76, 112, 10, 59, 206, 89, 88, 50, 57, 109, 101, 156, 30, 125, 192, 160],[51, 5, 191, 87, 158, 165, 64, 193, 195, 60, 165, 103, 139, 75, 98, 104, 145, 92, 202, 114, 185, 79, 183],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_211_30 : case_211_30.arith := by unfold CaseData.arith; decide
+private def arithmetic_211_30 : { c : CaseData // c.arith } :=
+  ⟨⟨211,30,2,0,3,[194,93,12,108,66,119,40,181,93,33,192,85,117,12,167,49,154,108,155,104,155,70,100,177],[96,165,173,133,82,120,104,138,2,179,135,3,35,37,34,77,79,39,186,52,63,178,126,77],[139,179,117,150,141,152,55,76,112,10,59,206,89,88,50,57,109,101,156,30,125,192,160],[51,5,191,87,158,165,64,193,195,60,165,103,139,75,98,104,145,92,202,114,185,79,183],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_211_30 := arithmetic_211_30.val
 
-def case_211_65 : CaseData :=
-  ⟨211,65,2,0,3,[127, 207, 206, 6, 21, 202, 183, 14, 205, 208, 55, 47, 37, 210, 118, 13, 91, 127, 98, 70, 23, 127, 72, 74],[57, 161, 117, 86, 96, 10, 199, 165, 191, 71, 180, 124, 142, 64, 56, 131, 92, 1, 152, 84, 203, 55, 141, 124],[124, 192, 135, 92, 126, 7, 167, 86, 203, 89, 54, 185, 27, 23, 152, 73, 155, 99, 154, 131, 183, 12, 141],[68, 144, 136, 155, 74, 167, 36, 169, 192, 128, 60, 82, 44, 31, 189, 185, 175, 69, 113, 107, 188, 35, 69],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_211_65 : case_211_65.arith := by unfold CaseData.arith; decide
+private def arithmetic_211_65 : { c : CaseData // c.arith } :=
+  ⟨⟨211,65,2,0,3,[127,207,206,6,21,202,183,14,205,208,55,47,37,210,118,13,91,127,98,70,23,127,72,74],[57,161,117,86,96,10,199,165,191,71,180,124,142,64,56,131,92,1,152,84,203,55,141,124],[124,192,135,92,126,7,167,86,203,89,54,185,27,23,152,73,155,99,154,131,183,12,141],[68,144,136,155,74,167,36,169,192,128,60,82,44,31,189,185,175,69,113,107,188,35,69],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_211_65 := arithmetic_211_65.val
 
-def case_211_100 : CaseData :=
-  ⟨211,100,2,0,3,[151, 208, 80, 48, 23, 52, 190, 158, 23, 65, 92, 197, 93, 168, 147, 95, 40, 143, 200, 7, 205, 157, 33, 70],[134, 102, 71, 161, 77, 67, 48, 57, 82, 67, 187, 23, 151, 112, 96, 135, 160, 106, 125, 75, 148, 100, 31, 195],[44, 181, 164, 92, 76, 199, 134, 38, 100, 206, 179, 186, 184, 171, 25, 173, 158, 146, 109, 132, 117, 101, 65],[163, 191, 84, 23, 16, 25, 105, 190, 48, 125, 167, 137, 30, 5, 116, 26, 55, 191, 31, 62, 56, 34, 47],[]⟩
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
-theorem arith_211_100 : case_211_100.arith := by unfold CaseData.arith; decide
+private def arithmetic_211_100 : { c : CaseData // c.arith } :=
+  ⟨⟨211,100,2,0,3,[151,208,80,48,23,52,190,158,23,65,92,197,93,168,147,95,40,143,200,7,205,157,33,70],[134,102,71,161,77,67,48,57,82,67,187,23,151,112,96,135,160,106,125,75,148,100,31,195],[44,181,164,92,76,199,134,38,100,206,179,186,184,171,25,173,158,146,109,132,117,101,65],[163,191,84,23,16,25,105,190,48,125,167,137,30,5,116,26,55,191,31,62,56,34,47],[]⟩, by simp only [CaseData.arith, ← fastY_eq, ← XiongBernoulli.voronoiNat_eq]; decide +kernel⟩
+abbrev case_211_100 := arithmetic_211_100.val
 
 def allCases : List CaseData := [case_71_1,case_71_2,case_71_3,case_71_4,case_71_5,case_71_6,case_71_7,case_71_8,case_71_9,case_71_10,case_71_11,case_71_12,case_71_13,case_71_14,case_71_15,case_71_16,case_71_17,case_71_18,case_71_19,case_71_20,case_71_21,case_71_22,case_71_23,case_71_24,case_71_25,case_71_26,case_71_27,case_71_28,case_71_29,case_71_31,case_71_32,case_71_33,case_71_34,case_71_35,case_211_30,case_211_65,case_211_100]
 
 theorem allCases_arith {c : CaseData} (h : c ∈ allCases) : c.arith := by
   simp only [allCases,List.mem_cons,List.mem_nil_iff,or_false] at h
   rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-  · exact arith_71_1
-  · exact arith_71_2
-  · exact arith_71_3
-  · exact arith_71_4
-  · exact arith_71_5
-  · exact arith_71_6
-  · exact arith_71_7
-  · exact arith_71_8
-  · exact arith_71_9
-  · exact arith_71_10
-  · exact arith_71_11
-  · exact arith_71_12
-  · exact arith_71_13
-  · exact arith_71_14
-  · exact arith_71_15
-  · exact arith_71_16
-  · exact arith_71_17
-  · exact arith_71_18
-  · exact arith_71_19
-  · exact arith_71_20
-  · exact arith_71_21
-  · exact arith_71_22
-  · exact arith_71_23
-  · exact arith_71_24
-  · exact arith_71_25
-  · exact arith_71_26
-  · exact arith_71_27
-  · exact arith_71_28
-  · exact arith_71_29
-  · exact arith_71_31
-  · exact arith_71_32
-  · exact arith_71_33
-  · exact arith_71_34
-  · exact arith_71_35
-  · exact arith_211_30
-  · exact arith_211_65
-  · exact arith_211_100
+  · exact arithmetic_71_1.property
+  · exact arithmetic_71_2.property
+  · exact arithmetic_71_3.property
+  · exact arithmetic_71_4.property
+  · exact arithmetic_71_5.property
+  · exact arithmetic_71_6.property
+  · exact arithmetic_71_7.property
+  · exact arithmetic_71_8.property
+  · exact arithmetic_71_9.property
+  · exact arithmetic_71_10.property
+  · exact arithmetic_71_11.property
+  · exact arithmetic_71_12.property
+  · exact arithmetic_71_13.property
+  · exact arithmetic_71_14.property
+  · exact arithmetic_71_15.property
+  · exact arithmetic_71_16.property
+  · exact arithmetic_71_17.property
+  · exact arithmetic_71_18.property
+  · exact arithmetic_71_19.property
+  · exact arithmetic_71_20.property
+  · exact arithmetic_71_21.property
+  · exact arithmetic_71_22.property
+  · exact arithmetic_71_23.property
+  · exact arithmetic_71_24.property
+  · exact arithmetic_71_25.property
+  · exact arithmetic_71_26.property
+  · exact arithmetic_71_27.property
+  · exact arithmetic_71_28.property
+  · exact arithmetic_71_29.property
+  · exact arithmetic_71_31.property
+  · exact arithmetic_71_32.property
+  · exact arithmetic_71_33.property
+  · exact arithmetic_71_34.property
+  · exact arithmetic_71_35.property
+  · exact arithmetic_211_30.property
+  · exact arithmetic_211_65.property
+  · exact arithmetic_211_100.property
 
 end XiongBridge
 
@@ -3687,12 +3714,16 @@ theorem cover_weights (k : ℕ) :
   exact Nat.ModEq.mul_left' 2 (Nat.mod_modEq k 105).symm
 
 set_option maxRecDepth 8192 in
-theorem caseFacts {c : CaseData} (hc : c ∈ allCases) :
-    c.p.Prime ∧ 2<c.p ∧ 0<c.g ∧ c.g<c.p ∧ 0<c.k0 ∧ 2*c.k0≤c.p-1 ∧
-    minorBound c.m1 = 23 ∧ minorBound c.m2 = (if c.m2=3 then 24 else 23) ∧ c.p<512 := by
+private noncomputable def verified_caseFacts {c : CaseData} (hc : c ∈ allCases) : PLift (c.p.Prime ∧ 2<c.p ∧ 0<c.g ∧ c.g<c.p ∧ 0<c.k0 ∧ 2*c.k0≤c.p-1 ∧
+    minorBound c.m1 = 23 ∧ minorBound c.m2 = (if c.m2=3 then 24 else 23) ∧ c.p<512) := ⟨by
   have H : allCases.all (fun c => decide (c.p.Prime ∧ 2<c.p ∧ 0<c.g ∧ c.g<c.p ∧ 0<c.k0 ∧
     2*c.k0≤c.p-1 ∧ minorBound c.m1 = 23 ∧ minorBound c.m2 = (if c.m2=3 then 24 else 23) ∧ c.p<512)) := by decide
-  exact of_decide_eq_true (List.all_eq_true.mp H c hc)
+  exact of_decide_eq_true (List.all_eq_true.mp H c hc)⟩
+
+theorem caseFacts {c : CaseData} (hc : c ∈ allCases) :
+    c.p.Prime ∧ 2<c.p ∧ 0<c.g ∧ c.g<c.p ∧ 0<c.k0 ∧ 2*c.k0≤c.p-1 ∧
+    minorBound c.m1 = 23 ∧ minorBound c.m2 = (if c.m2=3 then 24 else 23) ∧ c.p<512 :=
+  (verified_caseFacts hc).down
 
 noncomputable def caseMinor (c : CaseData) [Fact c.p.Prime] (ix : Fin 4) :=
   let y := sigmaField (p := c.p) c.k0
@@ -3796,14 +3827,6 @@ def sampleColumn (lam : K) (y : ℕ → K) (i₁ i₂ i₃ a : K) (j : Fin 16) :
   let eq := (runElim lam y i₁ i₂ i₃ a b c d).freeEq
   fun i => rowFactor b c i * eq (rowNumber i)
 
-theorem sample_product (lam : K) (y : ℕ → K) (i₁ i₂ i₃ a : K) (rows : Fin 16 → Fin 19) :
-    ((polyMatrix lam y i₁ i₂ i₃).submatrix rows id).map (Polynomial.eval a) * sampleColumns K =
-      Matrix.of fun i j => sampleColumn lam y i₁ i₂ i₃ a j (rows i) := by
-  funext i j
-  have eq := eval_polyMatrix_row lam y i₁ i₂ i₃ a (node j).1 (node j).2.1 (node j).2.2 (rows i)
-  simpa only [Matrix.of_apply,Matrix.mul_apply,Matrix.mulVec,dotProduct,sampleColumns,sampleColumn,
-    monomVec_apply, Matrix.map_apply,Matrix.submatrix_apply,id_eq] using eq
-
 def squareRows {p : ℕ} [NeZero p] (m : Matrix (Fin 16) (Fin 16) (ZMod p)) : List (List ℕ) :=
   List.ofFn fun i => List.ofFn fun j => (m i j).val
 
@@ -3813,14 +3836,6 @@ theorem squareRows_spec {p : ℕ} [Fact p.Prime] (hp : p < 512)
   apply detList_eq_det hp
   intro i j
   simp only [entry,squareRows,List.getElem?_ofFn,i.isLt,j.isLt,dif_pos,Option.getD_some,ZMod.natCast_zmod_val]
-
-theorem eval_minor_by_samples {p : ℕ} [Fact p.Prime] (hp : p < 512)
-    (lam : ZMod p) (y : ℕ → ZMod p) (i₁ i₂ i₃ a : ZMod p) (ix : Fin 4) :
-    (minorPoly lam y i₁ i₂ i₃ ix).eval a * (detList p 16 (squareRows (sampleColumns (ZMod p))) 1 : ZMod p) =
-    (detList p 16 (squareRows (Matrix.of fun i j => sampleColumn lam y i₁ i₂ i₃ a j (minorRows ix i))) 1 : ZMod p) := by
-  rw [squareRows_spec hp,squareRows_spec hp,← sample_product,Matrix.det_mul]
-  congr 1
-  exact (evalRingHom a).map_det _
 
 end XiongBridge
 
@@ -3886,10 +3901,10 @@ theorem fastInv_eq {p : ℕ} [Fact p.Prime] (hp : p < 512) (z : ZMod p) : fastIn
 
 def fastLam (c : CaseData) : ZMod c.p :=
   if 2*c.k0 = c.p-1 then 0 else
-    -(2 : ZMod c.p)*((c.g : ZMod c.p)^(2*c.k0)-1)*fastInv (XiongBernoulli.voronoiSum c.p c.g (2*c.k0))
+    -(2 : ZMod c.p)*((c.g : ZMod c.p)^(2*c.k0)-1)*fastInv (XiongBernoulli.voronoiNat c.p c.g (2*c.k0) : ZMod c.p)
 
 theorem fastLam_eq (c : CaseData) [Fact c.p.Prime] (hp : c.p < 512) :
-    fastLam c = lambdaField c.p c.g c.k0 := by simp only [fastLam,lambdaField,fastInv_eq hp]
+    fastLam c = lambdaField c.p c.g c.k0 := by simp only [fastLam,lambdaField,fastInv_eq hp,XiongBernoulli.voronoiNat_eq]
 
 end XiongBridge
 
@@ -3899,6 +3914,11 @@ open XiongElim XiongDegree XiongDet Matrix Polynomial
 def sampleNorm (p : ℕ) [Fact p.Prime] := detList p 16 (squareRows (sampleColumns (ZMod p))) 1
 
 end XiongBridge
+
+namespace XiongPacked
+def horner {R : Type*} [CommSemiring R] (x : R) (cs : List ℕ) : R := cs.foldr (fun (a : ℕ) h => (a : R)+x*h) 0
+
+end XiongPacked
 
 namespace XiongBridge.QuickDet
 open XiongDet
@@ -3979,9 +3999,9 @@ def unpack : ℕ → ℕ → List ℕ
   | 0,_ => []
   | n+1,k => if k=0 then [] else k%256 :: unpack n (k/256)
 
-abbrev Grid := List (List ℕ)
+abbrev Grid := Fin 19 → Fin 16 → ℕ
 
-def Grid.poly (g : Grid) (i : Fin 19) (j : Fin 16) := unpack 12 (entry g i j)
+def Grid.poly (g : Grid) (i : Fin 19) (j : Fin 16) := unpack 7 (g i j)
 
 def Grid.eval (p : ℕ) (g : Grid) (x : ℕ) : Matrix (Fin 19) (Fin 16) (ZMod p) :=
   Matrix.of fun i j => (evalListMod p (Grid.poly g i j) x : ZMod p)
@@ -4003,8 +4023,308 @@ theorem Grid.detRows_spec {n p : ℕ} [Fact p.Prime] (hp : p < 512) (g : Grid) (
   simp only [entry,List.getElem?_ofFn,i.isLt,j.isLt,dif_pos,Option.getD_some]
   rfl
 
+end XiongBridge
+
+namespace XiongBridge.QuickDet
+open XiongDet
+
+def lane : ℕ := 2^224
+
+def rowRel (p : ℕ) : ℕ → ℕ → ℕ → List ℕ → Prop
+  | 0,_,_,_ => True
+  | n+1,w,r,l => r%lane < w ∧ r%lane%p = l.headD 0 ∧ rowRel p n w (r/lane) l.tail
+
+def packRow : List ℕ → ℕ
+  | [] => 0
+  | a::r => a + lane * packRow r
+
+theorem packRel {p : ℕ} (hp : p < 512) (l : List ℕ) (hl : ∀ a ∈ l, a < p) :
+    rowRel p l.length 512 (packRow l) l := by
+  induction l with
+  | nil => trivial
+  | cons a r ih =>
+    have ha := hl a (by simp)
+    have hB : a < lane := ha.trans (hp.trans (by decide))
+    simp only [List.length_cons,packRow,rowRel,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hB,
+      Nat.mod_eq_of_lt ha,List.headD_cons,List.tail_cons,Nat.add_mul_div_left _ _ (by decide : 0<lane),
+      Nat.div_eq_of_lt hB,zero_add]
+    exact ⟨ha.trans hp,trivial,ih (fun t ht => hl t (by simp [ht]))⟩
+
+private theorem combMod (p t u v : ℕ) (hp : 0<p) (ht : t < p) :
+    (u+(p-t)*v)%p = ((u%p)+(p-(t*(v%p)%p)))%p := by
+  apply (ZMod.natCast_eq_natCast_iff ..).mp
+  simp only [Nat.cast_add,Nat.cast_mul,Nat.cast_sub (le_of_lt ht),Nat.cast_sub (Nat.mod_lt _ hp).le,
+    ZMod.natCast_self,zero_sub,ZMod.natCast_mod,neg_mul]
+
+theorem combineRel {n p w a b t : ℕ} {u v : List ℕ} (hp : p<512) (ht : t<p)
+    (hw : w*512 ≤ lane) (ha : rowRel p n w a u) (hb : rowRel p n w b v) :
+    rowRel p n (w*512) (a+(p-t)*b) (combine p t n u v) := by
+  induction n generalizing a b u v with
+  | zero => trivial
+  | succ n ih =>
+    obtain ⟨aa,ea,ta⟩ := ha
+    obtain ⟨ab,eb,tb⟩ := hb
+    let m := p-t
+    have hm : m+1 ≤ 512 := by dsimp [m]; omega
+    have small : a%lane + m*(b%lane) < w*512 := calc
+      _ < w + m*w := Nat.add_lt_add_of_lt_of_le aa (Nat.mul_le_mul_left m ab.le)
+      _ = w*(m+1) := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ hm
+    have eq : a+m*b = (a%lane+m*(b%lane)) + lane*(a/lane+m*(b/lane)) := by
+      calc
+        _ = (a%lane+lane*(a/lane)) + m*(b%lane+lane*(b/lane)) := by rw [Nat.mod_add_div,Nat.mod_add_div]
+        _ = _ := by ring
+    change rowRel p (n+1) _ (a+m*b) _
+    rw [eq]
+    simp only [rowRel,combine,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt (small.trans_le hw),
+      Nat.add_mul_div_left _ _ (by decide : 0<lane),Nat.div_eq_of_lt (small.trans_le hw),
+      zero_add,List.headD_cons,List.tail_cons]
+    exact ⟨small,by rw [← ea,← eb]; exact combMod p t _ _ (by omega) ht,ih ta tb⟩
+
+def rowAt (rows : List ℕ) (i : ℕ) := rows[i]?.getD 0
+
+def pivotPacked (p : ℕ) (r : List ℕ) : ℕ → Option ℕ
+  | 0 => none
+  | n+1 => (pivotPacked p r n).or (if rowAt r n%lane%p = 0 then none else some n)
+
+def nextPacked (p n : ℕ) (rows : List ℕ) (k v : ℕ) :=
+  let pivot := rowAt rows k / lane
+  List.ofFn fun i : Fin n =>
+    let r := rowAt rows (if i.val<k then i.val else i.val+1)
+    r/lane + (p-(r%lane%p*v%p))*pivot
+
+def packed (p : ℕ) : ℕ → List ℕ → ℕ → ℕ
+  | 0,_,acc => acc%p
+  | n+1,r,acc =>
+    match pivotPacked p r (n+1) with
+    | none => 0
+    | some k =>
+      let a := rowAt r k%lane%p
+      let sign := if k%2=0 then 1 else p-1
+      packed p n (nextPacked p n r k (modInv p a)) (acc*sign*a%p)
+
+theorem pivotEq {p : ℕ} (r : List ℕ) (l : List (List ℕ)) (n : ℕ)
+    (h : ∀ i<n, rowAt r i%lane%p = entry l i 0) : pivotPacked p r n = findPivot p l n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [pivotPacked,findPivot,ih (fun i hi => h i (by omega)),← h n (by omega),Nat.mod_mod]
+
+private theorem pivotBound {p : ℕ} (r : List ℕ) (n k : ℕ) (h : pivotPacked p r n = some k) : k<n := by
+  induction n with
+  | zero => cases h
+  | succ n ih =>
+    simp only [pivotPacked] at h
+    cases e : pivotPacked p r n with
+    | some i => rw [e] at h; cases h; exact Nat.lt_succ_of_lt (ih e)
+    | none => rw [e] at h; simp only [Option.none_or] at h; split at h <;> cases h; omega
+
+theorem packed_eq {p : ℕ} (hp : p<512) (hp0 : 0<p) (n w : ℕ) (r : List ℕ) (l : List (List ℕ)) (acc : ℕ)
+    (hw : w*512^n ≤ lane) (h : ∀ i<n, rowRel p n w (rowAt r i) (l[i]?.getD [])) :
+    packed p n r acc = det p n l acc := by
+  induction n generalizing w r l acc with
+  | zero => rfl
+  | succ n ih =>
+    have eh (i) (hi : i<n+1) : rowAt r i%lane%p = entry l i 0 :=
+      (h i hi).2.1.trans (head_eq _)
+    rw [packed,det,← pivotEq r l _ eh]
+    cases e : pivotPacked p r (n+1) with
+    | none => rfl
+    | some k =>
+      have hk := pivotBound r _ _ e
+      simp only [eh k hk]
+      apply ih (w*512)
+      · rwa [pow_succ',← Nat.mul_assoc] at hw
+      · intro i hi
+        let j := if i<k then i else i+1
+        have hj : j<n+1 := by dsimp [j]; split <;> omega
+        have H := h j hj
+        have K := h k hk
+        have wb : w*512 ≤ lane := by
+          apply le_trans _ hw
+          exact Nat.mul_le_mul_left _ (by rw [pow_succ']; exact Nat.le_mul_of_pos_right _ (by positivity))
+        dsimp only [rowAt,nextPacked,next]
+        simp only [List.getElem?_ofFn,dif_pos hi,Option.getD_some]
+        change rowRel p n (w*512) (rowAt r j/lane + (p-(rowAt r j%lane%p*modInv p (entry l k 0)%p))*(rowAt r k/lane)) _
+        rw [H.2.1]
+        exact combineRel hp (Nat.mod_lt _ hp0) wb H.2.2 K.2.2
+
+open XiongDet
+
+def flatNext (p : ℕ) (rows : List ℕ) (k v : ℕ) :=
+  let pivot := rowAt rows k / lane
+  (rows.eraseIdx k).map fun r => r/lane + (p-(r%lane%p*v%p))*pivot
+
+theorem flatNext_eq (p n : ℕ) (rows : List ℕ) (k v : ℕ) (hl : rows.length=n+1) (hk : k<n+1) :
+    flatNext p rows k v = nextPacked p n rows k v := by
+  apply List.ext_getElem
+  · simp [flatNext,nextPacked,List.length_eraseIdx_of_lt (by omega : k<rows.length),hl]
+  · intro j h₁ h₂
+    simp only [flatNext,List.getElem_map,List.getElem_eraseIdx,nextPacked,List.getElem_ofFn,rowAt]
+    split <;> rename_i hh
+    · simp [List.getElem?_eq_getElem (by omega : j<rows.length)]
+    · simp [List.getElem?_eq_getElem (by simp [nextPacked] at h₂; omega : j+1<rows.length)]
+
+def stream (p : ℕ) : ℕ → List ℕ → ℕ → ℕ
+  | 0,_,acc => acc%p
+  | n+1,r,acc =>
+    match pivotPacked p r (n+1) with
+    | none => 0
+    | some k =>
+      let a := rowAt r k%lane%p
+      let sign := if k%2=0 then 1 else p-1
+      stream p n (flatNext p r k (modInv p a)) (acc*sign*a%p)
+
+theorem stream_eq (p n : ℕ) (rows : List ℕ) (acc : ℕ) (hl : rows.length=n) :
+    stream p n rows acc = packed p n rows acc := by
+  induction n generalizing rows acc with
+  | zero => rfl
+  | succ n ih =>
+    rw [stream,packed]
+    cases he : pivotPacked p rows (n+1) with
+    | none => rfl
+    | some k =>
+      have hk := pivotBound rows _ _ he
+      simp only [flatNext_eq p n _ _ _ hl hk]
+      apply ih
+      simp [nextPacked]
+
+end XiongBridge.QuickDet
+
+namespace XiongBridge
+open XiongDet QuickDet
+
+end XiongBridge
+
+namespace XiongBridge
+open XiongElim XiongDegree XiongDet Matrix Polynomial
+end XiongBridge
+namespace XiongBridge.QuickDet
+open XiongDet
+def rowBase := 2*lane^16
+
+theorem word_lt (r : List ℕ) (h : ∀ a ∈ r, a < lane) : packRow r < lane^r.length := by
+  induction r with
+  | nil => decide
+  | cons a r ih =>
+    have h₁ := h a (by simp)
+    have h₂ := ih (fun i hi => h i (by simp [hi]))
+    rw [List.length_cons,pow_succ',packRow]
+    calc
+      _ < lane + lane * packRow r := Nat.add_lt_add_right h₁ _
+      _ = lane*(packRow r+1) := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ h₂
+
+theorem word_congr {m : ℕ} (a b : List ℕ) (h : List.Forall₂ (Nat.ModEq m) a b) :
+    packRow a ≡ packRow b [MOD m] := by
+  induction h with
+  | nil => rfl
+  | cons h _ ih => exact h.add (ih.mul_left lane)
+
+theorem horner_congr {m x z : ℕ} (hx : x ≡ z [MOD m]) (r : List ℕ) :
+    XiongPacked.horner x r ≡ XiongPacked.horner z r [MOD m] := by
+  induction r with
+  | nil => rfl
+  | cons a r ih => exact (hx.mul ih).add_left a
+
+theorem horner_bound (x : ℕ) (hx : x<32) (z n : ℕ) :
+    XiongPacked.horner x (unpack n z) < 256*32^n := by
+  induction n generalizing z with
+  | zero => change 0 < 256*32^0; decide
+  | succ n ih =>
+    rw [unpack]
+    split_ifs
+    · change 0 < 256*32^(n+1); positivity
+    change z%256 + x * XiongPacked.horner x (unpack n (z/256)) < _
+    have H := ih (z/256)
+    have hz := Nat.mod_lt z (by decide : 0<256)
+    rw [pow_succ]
+    have Hp : 0<32^n := by positivity
+    nlinarith [Nat.mul_le_mul (by omega : x ≤ 31) H.le]
+
+def raw (g : Grid) (i : Fin 19) (x : ℕ) :=
+  packRow (List.ofFn fun j : Fin 16 => XiongPacked.horner x (Grid.poly g i j))
+
+def evalWord (g : Grid) (i : Fin 19) (x : ℕ) := raw g i rowBase % (rowBase-x)
+
+private theorem ofFn_congr {m : ℕ} (n : ℕ) (f g : Fin n → ℕ) (h : ∀ i, f i ≡ g i [MOD m]) :
+    List.Forall₂ (Nat.ModEq m) (List.ofFn f) (List.ofFn g) := by
+  induction n with
+  | zero => exact List.Forall₂.nil
+  | succ n ih =>
+    rw [List.ofFn_succ,List.ofFn_succ]
+    exact .cons (h 0) (ih _ _ (fun i => h i.succ))
+
+set_option maxHeartbeats 800000 in
+theorem evalWord_eq (g : Grid) (i : Fin 19) (x : ℕ) (hx : x<32) : evalWord g i x = raw g i x := by
+  have B : 32 ≤ lane^16 := by decide
+  have hb : x ≤ rowBase := by unfold rowBase; omega
+  have hz : rowBase ≡ x [MOD rowBase-x] := by
+    conv_lhs => rw [show rowBase = x+(rowBase-x) by omega]
+    exact Nat.add_modEq_right
+  have eq : raw g i rowBase ≡ raw g i x [MOD rowBase-x] := by
+    apply word_congr
+    exact ofFn_congr 16 _ _ (fun _ => horner_congr hz _)
+  have hl : raw g i x < lane^16 := by
+    have hh := word_lt (List.ofFn fun j : Fin 16 => XiongPacked.horner x (Grid.poly g i j)) (by
+      intro z hz'; obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hz'
+      exact (horner_bound x hx _ 7).trans_le (by decide))
+    simpa only [raw,List.length_ofFn] using hh
+  have room (u v t : ℕ) (hu : u<v) (ht : t≤v) : u < 2*v-t := by omega
+  have he := room _ _ _ hl (hx.le.trans B)
+  change raw g i rowBase % (rowBase-x) = raw g i x % (rowBase-x) at eq
+  exact Eq.trans eq (Nat.mod_eq_of_lt he)
+
+theorem horner_mod (p x : ℕ) (cs : List ℕ) : XiongPacked.horner x cs % p = evalListMod p cs x := by
+  induction cs with
+  | nil => simp [XiongPacked.horner,evalListMod]
+  | cons a cs ih =>
+    change (a+x*XiongPacked.horner x cs)%p = _
+    rw [evalListMod,← ih]
+    exact ((Nat.mod_modEq _ _).mul_left x |>.add_left a).symm
+
+end XiongBridge.QuickDet
+
+namespace XiongBridge.QuickDet
+open XiongDet XiongPacked
+
+theorem packRelMod {p w : ℕ} (hw : w≤lane) (l : List ℕ) (hl : ∀ a ∈ l, a < w) :
+    rowRel p l.length w (packRow l) (l.map (·%p)) := by
+  induction l with
+  | nil => trivial
+  | cons a r ih =>
+    have ha := hl a (by simp)
+    have hB := ha.trans_le hw
+    simp only [List.length_cons,packRow,rowRel,List.map_cons,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hB,
+      List.headD_cons,List.tail_cons,Nat.add_mul_div_left _ _ (by decide : 0<lane),
+      Nat.div_eq_of_lt hB,zero_add]
+    exact ⟨ha,trivial,ih (fun t ht => hl t (by simp [ht]))⟩
+
+end XiongBridge.QuickDet
+
+namespace XiongBridge
+open XiongDet QuickDet XiongPacked
+
+def Grid.wordRows (p : ℕ) (g : Grid) (x : ℕ) (rows : Fin 16 → Fin 19) :=
+  stream p 16 (List.ofFn fun i => evalWord g (rows i) x) 1
+
+theorem Grid.wordRows_eq {p x : ℕ} (hp : p < 512) (hp0 : 0<p) (hx : x<32)
+    (g : Grid) (rows : Fin 16 → Fin 19) : Grid.wordRows p g x rows = Grid.detRows p g x rows id := by
+  rw [Grid.wordRows,stream_eq _ _ _ _ (by simp)]
+  apply packed_eq hp hp0 _ (256*32^7) _ _ _ (by decide)
+  intro i hi
+  simp only [rowAt,List.getElem?_ofFn,dif_pos hi,Option.getD_some,evalWord_eq _ _ _ hx]
+  let R := List.ofFn fun j : Fin 16 => horner x (Grid.poly g (rows ⟨i,hi⟩) j)
+  have H := packRelMod (p := p) (w := 256*32^7) (by decide) R (by
+    intro a ha; obtain ⟨j,rfl⟩ := List.mem_ofFn.mp ha; exact horner_bound x hx _ 7)
+  simpa only [R,List.length_ofFn,List.map_ofFn,Function.comp_def,horner_mod,raw,id_eq] using H
+
+end XiongBridge
+
+namespace XiongBridge
+open XiongElim XiongDegree XiongDet Matrix Polynomial
 def Grid.detOK (c : CaseData) (g : Grid) (ix : Fin 4) (ds : List ℕ) :=
-  (List.range (minorBound ix+1)).all (fun x => Grid.detRows c.p g x (minorRows ix) id == evalListMod c.p ds x)
+  (List.range (minorBound ix+1)).all (fun x => Grid.wordRows c.p g x (minorRows ix) == evalListMod c.p ds x)
 
 theorem Grid.minor (c : CaseData) [Fact c.p.Prime] (g : Grid) (hG : ∀ x : ℕ,
     caseMatrix c (x : ZMod c.p) = Grid.eval c.p g x) (ix : Fin 4) (ds : List ℕ)
@@ -4016,7 +4336,8 @@ theorem Grid.minor (c : CaseData) [Fact c.p.Prime] (g : Grid) (hG : ∀ x : ℕ,
   · intro j
     have H := congrArg (fun t : ℕ => (t : ZMod c.p))
       (beq_iff_eq.mp (List.all_eq_true.mp h j.val (List.mem_range.mpr j.isLt)))
-    rw [Grid.detRows_spec hp,← hG,evalListMod_spec] at H
+    have hj : j.val < 32 := lt_of_lt_of_le j.isLt ((by decide : ∀ i : Fin 4, minorBound i + 1 ≤ 32) ix)
+    rw [Grid.wordRows_eq hp (Fact.out : c.p.Prime).pos hj,Grid.detRows_spec hp,← hG,evalListMod_spec] at H
     exact ((evalRingHom (j.val : ZMod c.p)).map_det _).trans H
 
 end XiongBridge
@@ -4024,88 +4345,6 @@ end XiongBridge
 namespace XiongBridge
 open XiongElim Matrix
 variable {R : Type*} [CommRing R]
-
-private theorem unit_inverse (y : ℕ → R) (hy : y 1 = 1) (a b c : R) (i : ℕ) (hi : 0 < i) :
-    (unitBlock i).inverse a b c * ((unitBlock i).mat y).det = 1 := by
-  change 1 * _ = _
-  rw [one_mul]
-  exact (Matrix.det_fin_one ((unitBlock i).mat y)).trans (by simpa [unitBlock, Block.mat, kernelCoeff, hi] using hy)
-
-private theorem skip_inverse (y : ℕ → R) (a b c : R) (i : ℕ) :
-    (skipBlock i).inverse a b c * ((skipBlock i).mat y).det = 1 := by
-  change 1 * Matrix.det (n := Fin 0) _ = 1
-  rw [one_mul]
-  exact Matrix.det_fin_zero
-
-theorem runElim_finite (lam : R) (y b : ℕ → R) (i₁ i₂ i₃ : R)
-    (h₀ : b 0 = 0) (h₁ : b 1 = 1)
-    (hm : ∀ n ≤ 70, 1 < (splitPair n).2 → b n = b (splitPair n).1 * b (splitPair n).2)
-    (he : ∀ n ≤ 70, 1 < (splitPair n).2 → equation lam y b n = 0)
-    (hy : y 1 = 1) (hI₁ : i₁ * detBlock1 y = 1)
-    (hI₂ : i₂ * detBlock2 y = 1) (hI₃ : i₃ * detBlock3 y = 1) :
-    let e := runElim lam y i₁ i₂ i₃ (b 2) (b 3) (b 4) (b 7)
-    (∀ i ≤ 70, b i = e.bVal i) ∧ (∀ n ∈ freeIndices, e.freeEq n = 0) := by
-  have t₀ : Agrees b (initial (b 2) (b 3) (b 4) (b 7)) 4 := by
-    intro i hi
-    rcases hi with hi | rfl
-    · interval_cases i <;> simp [initial, h₀, h₁]
-    · rfl
-  have next (q : Block) (s : q.Shape) {old : ℕ → R} (h : Agrees b old q.lo)
-      (u : q.inverse i₁ i₂ i₃ * (q.mat y).det = 1) :=
-    q.step_sound s lam y b old i₁ i₂ i₃ h hm he u
-  have t1 := next (unitBlock 5) (by unfold Block.Shape; decide) t₀ (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t2 := next (skipBlock 7) (by unfold Block.Shape; decide) t1 (skip_inverse y i₁ i₂ i₃ _)
-  have t3 := next (block1) (by unfold Block.Shape; decide) t2 (by change i₁ * (block1.mat y).det = 1; simpa only [detBlock1, detEval_eq] using hI₁)
-  have t4 := next (block2) (by unfold Block.Shape; decide) t3 (by change i₂ * (block2.mat y).det = 1; simpa only [detBlock2, detEval_eq] using hI₂)
-  have t5 := next (unitBlock 23) (by unfold Block.Shape; decide) t4 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t6 := next (unitBlock 25) (by unfold Block.Shape; decide) t5 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t7 := next (unitBlock 27) (by unfold Block.Shape; decide) t6 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t8 := next (unitBlock 29) (by unfold Block.Shape; decide) t7 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t9 := next (block3) (by unfold Block.Shape; decide) t8 (by change i₃ * (block3.mat y).det = 1; simpa only [detBlock3, detEval_eq] using hI₃)
-  have t10 := next (skipBlock 35) (by unfold Block.Shape; decide) t9 (skip_inverse y i₁ i₂ i₃ _)
-  have t11 := next (skipBlock 36) (by unfold Block.Shape; decide) t10 (skip_inverse y i₁ i₂ i₃ _)
-  have t12 := next (unitBlock 37) (by unfold Block.Shape; decide) t11 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t13 := next (skipBlock 39) (by unfold Block.Shape; decide) t12 (skip_inverse y i₁ i₂ i₃ _)
-  have t14 := next (skipBlock 40) (by unfold Block.Shape; decide) t13 (skip_inverse y i₁ i₂ i₃ _)
-  have t15 := next (unitBlock 41) (by unfold Block.Shape; decide) t14 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t16 := next (unitBlock 43) (by unfold Block.Shape; decide) t15 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t17 := next (skipBlock 45) (by unfold Block.Shape; decide) t16 (skip_inverse y i₁ i₂ i₃ _)
-  have t18 := next (skipBlock 46) (by unfold Block.Shape; decide) t17 (skip_inverse y i₁ i₂ i₃ _)
-  have t19 := next (unitBlock 47) (by unfold Block.Shape; decide) t18 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t20 := next (unitBlock 49) (by unfold Block.Shape; decide) t19 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t21 := next (skipBlock 51) (by unfold Block.Shape; decide) t20 (skip_inverse y i₁ i₂ i₃ _)
-  have t22 := next (skipBlock 52) (by unfold Block.Shape; decide) t21 (skip_inverse y i₁ i₂ i₃ _)
-  have t23 := next (unitBlock 53) (by unfold Block.Shape; decide) t22 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t24 := next (skipBlock 55) (by unfold Block.Shape; decide) t23 (skip_inverse y i₁ i₂ i₃ _)
-  have t25 := next (skipBlock 56) (by unfold Block.Shape; decide) t24 (skip_inverse y i₁ i₂ i₃ _)
-  have t26 := next (skipBlock 57) (by unfold Block.Shape; decide) t25 (skip_inverse y i₁ i₂ i₃ _)
-  have t27 := next (skipBlock 58) (by unfold Block.Shape; decide) t26 (skip_inverse y i₁ i₂ i₃ _)
-  have t28 := next (unitBlock 59) (by unfold Block.Shape; decide) t27 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t29 := next (unitBlock 61) (by unfold Block.Shape; decide) t28 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t30 := next (skipBlock 63) (by unfold Block.Shape; decide) t29 (skip_inverse y i₁ i₂ i₃ _)
-  have t31 := next (unitBlock 64) (by unfold Block.Shape; decide) t30 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t32 := next (skipBlock 66) (by unfold Block.Shape; decide) t31 (skip_inverse y i₁ i₂ i₃ _)
-  have t33 := next (unitBlock 67) (by unfold Block.Shape; decide) t32 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t34 := next (skipBlock 69) (by unfold Block.Shape; decide) t33 (skip_inverse y i₁ i₂ i₃ _)
-  have t35 := next (skipBlock 70) (by unfold Block.Shape; decide) t34 (skip_inverse y i₁ i₂ i₃ _)
-  let e := runElim lam y i₁ i₂ i₃ (b 2) (b 3) (b 4) (b 7)
-  have hv : Agrees b e.bVal 70 := by
-    simp only [e, runElim_eq]
-    exact t35
-  constructor
-  · exact fun i hi => (hv i (Or.inl hi)).symm
-  · intro n hn
-    have checks : ∀ n ∈ freeIndices, n ≤ 70 ∧ 1 < (splitPair n).2 := by decide
-    obtain ⟨hₙ,hs⟩ := checks n hn
-    obtain ⟨hp,hq,hmul,_⟩ := splitPair_spec n hₙ hs
-    have hp' : (splitPair n).1 ≤ 70 := le_trans (Nat.le_mul_of_pos_right _ hq) (hmul.le.trans hₙ)
-    have hq' : (splitPair n).2 ≤ 70 := le_trans (Nat.le_mul_of_pos_left _ hp) (hmul.le.trans hₙ)
-    have hc (i) (hi : i ≤ 70) : convolution y e.bVal i = convolution y b i :=
-      conv_congr y (fun t ht => hv t (Or.inl (by omega)))
-    change e.freeEq n = 0
-    rw [show e.freeEq = equation lam y e.bVal from runElim_freeEq ..]
-    simp only [equation, hc n hₙ, hc _ hp', hc _ hq', hv _ (Or.inl hp'), hv _ (Or.inl hq')]
-    exact he n hₙ hs
 
 def RefEq (lam : ℤ) (k : ℕ) (v : List ℤ) : Prop :=
   let b := fun i : ℕ => v[i]?.getD 0
@@ -4140,71 +4379,18 @@ end XiongBridge
 namespace XiongBridge
 
 def refSeq0 : List ℤ := [0, 1, -24, 252, -1472, 4830, -6048, -16744, 84480, -113643, -115920, 534612, -370944, -577738, 401856, 1217160, 987136, -6905934, 2727432, 10661420, -7109760, -4219488, -12830688, 18643272, 21288960, -25499225, 13865712, -73279080, 24647168, 128406630, -29211840, -52843168, -196706304, 134722224, 165742416, -80873520, 167282496, -182213314, -255874080, -145589976, 408038400, 308120442, 101267712, -17125708, -786948864, -548895690, -447438528, 2687348496, 248758272, -1696965207, 611981400, -1740295368, 850430336, -1596055698, 1758697920, 2582175960, -1414533120, 2686677840, -3081759120, -5189203740, -1791659520, 6956478662, 1268236032, 1902838392, 2699296768, -2790474540, -3233333376, -15481826884, 10165534848, 4698104544, 1940964480]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_1_0 : RefEq (-24) 1 refSeq0 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_2_0 : RefEq (240) 2 refSeq0 := by unfold RefEq; decide
 
 def refSeq1 : List ℤ := [0, 1, 216, -3348, 13888, 52110, -723168, 2822456, -4078080, -3139803, 11255760, 20586852, -46497024, -190073338, 609650496, -174464280, -1335947264, 1646527986, -678197448, 1563257180, 723703680, -9449582688, 4446760032, 9451116072, 13653411840, -27802126025, -41055841008, 58552201080, 39198268928, -36902568330, -37684284480, 71588483552, -154934083584, -68924780496, 355650044976, 147078182160, -43605584064, -1033652081554, 337663550880, 636365535624, -212508748800, 1641974018202, -2041109860608, -492403109308, 285910200576, -163615134330, 2041441071552, -3410684952624, 4472751439872, 3218696361993, -6005259221400, -5512575697128, -2639738518144, 6797151655902, 12647275433280, 1072780857720, -11510201364480, -5233785038640, -7970954759280, 9858856815540, -2422959920640, 4931842626902, 15463112447232, -8861955816168, 10310557892608, -9904721643180, -14887752587136, -28837826625364, 22866980669568, -31642336609056, 31768887346560]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_2_1 : RefEq (240) 2 refSeq1 := by unfold RefEq; decide
 
 def refSeq2 : List ℤ := [0, 1, -528, -4284, 147712, -1025850, 2261952, 3225992, -8785920, -110787507, 541648800, -753618228, -632798208, 2541064526, -1703323776, 4394741400, -14721941504, -5429742318, 58495803696, 1487499860, -151530355200, -13820149728, 397910424384, -317091823464, 37638881280, 289428769375, -1341682069728, 1027850138280, 476517730304, 2433410602590, -2320423459200, -8849722053088, 8924773220352, 3228500488752, 2866903943904, -3309383893200, -16364644233984, 12691652946662, -785399926080, -10885920429384, 9013036032000, 48864151002282, 7297039056384, -91019974317844, -111318455694336, 113651364055950, 167424482788992, -49304994276048, 63068797403136, -222223489603143, -152818390230000, 23261016090312, 375345723264512, 22940453195766, -542704873011840, 773099259193800, -28343307632640, -6372449400240, -1284840798167520, 32695090729980, 649156041676800, -1308285854869378, 4672653244030464, -357399611281944, -2782645943533568, -2606751043997100, -1704648258061056, 5196143861984132, -802038097276416, 1358421371719776, 1747354695609600]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_2_2 : RefEq (240) 2 refSeq2 := by unfold RefEq; decide
 
 def refSeq3 : List ℤ := [0, 1, -288, -128844, -2014208, 21640950, 37107072, -768078808, 1184071680, 6140423133, -6232593600, -94724929188, 259518615552, -80621789794, 221206696704, -2788306561800, 3883087691776, 3052282930002, -1768441862304, -7920788351740, -43589374617600, 98962345937952, 27280779606144, -73845437470344, -152560531537920, -8506441300625, 23219075460672, 556597069939080, 1547070479704064, -4253031736469010, 803032289798400, 1900541176310432, -3601507547086848, 12204738776298672, -879057483840576, -16621955079987600, -12368089397873664, 22191429912035222, 2281187045301120, 10387633884218136, 25624436023296000, -20622803144546358, -28501155630130176, -193605854685795844, 190795710169903104, 132884590000096350, 21267485991459072, 146960504315611632, -500312550559186944, 31399191215416857, 2449855094580000, -393268341833177688, 162389053977393152, 2038267110310687206, -160299956142455040, -2049937456311048600, -909460364560957440, 1020546054391588560, 1224873140103074880, -5975882742742352820, 5616229383230054400, 6190617154478149262, -547355858777404416, -4716328880610265464, -7106190945422409728, -1744732121842464300, -3514964767574017536, 16961315295446680052, -6147932695873468416, 9514541545429002336, 4787123063036428800]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_2_3 : RefEq (240) 2 refSeq3 := by unfold RefEq; decide
 
 def refSeq4 : List ℤ := [0, 1, -8, 12, 64, -210, -96, 1016, -512, -2043, 1680, 1092, 768, 1382, -8128, -2520, 4096, 14706, 16344, -39940, -13440, 12192, -8736, 68712, -6144, -34025, -11056, -50760, 65024, -102570, 20160, 227552, -32768, 13104, -117648, -213360, -130752, 160526, 319520, 16584, 107520, 10842, -97536, -630748, 69888, 429030, -549696, 472656, 49152, 208713, 272200, 176472, 88448, -1494018, 406080, -229320, -520192, -479280, 820560, 2640660, -161280, 827702, -1820416, -2075688, 262144, -290220, -104832, -126004, 941184, 824544, 1706880]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_2_4 : RefEq (240) 2 refSeq4 := by unfold RefEq; decide
 
 def refSeq5 : List ℤ := [0, 1, 18, 84, 292, 630, 1512, 2408, 4680, 6813, 11340, 14652, 24528, 28574, 43344, 52920, 74896, 83538, 122634, 130340, 183960, 202272, 263736, 279864, 393120, 393775, 514332, 551880, 703136, 707310, 952560, 923552, 1198368, 1230768, 1503684, 1517040, 1989396, 1874198, 2346120, 2400216, 2948400, 2825802, 3640896, 3418844, 4278384, 4292190, 5037552, 4879728, 6291264, 5781657, 7087950, 7017192, 8343608, 7890534, 9933840, 9230760, 11269440, 10948560, 12731580, 12117420, 15452640, 13845902, 16623936, 16405704, 19173952, 18001620, 22153824, 20151188, 24393096, 23508576, 27306720]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_2_5 : RefEq (240) 2 refSeq5 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_3_0 : RefEq (-504) 3 refSeq0 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_3_1 : RefEq (-504) 3 refSeq1 := by unfold RefEq; decide
 
 def refSeq6 : List ℤ := [0, 1, 456, 50652, -316352, -2377410, 23097312, -16917544, -383331840, 1403363637, -1084098960, -16212108, -16023861504, 50421615062, -7714400064, -120420571320, -8939761664, 225070099506, 639933818472, -1710278572660, 752098408320, -856907438688, -7392721248, 14036534788872, -19416524359680, -13421408020025, 22992256468272, 12212307114840, 5351898879488, 1137835269510, -54911780521920, -104626880141728, 196899752411136, -821175694416, 102631965374736, 40219938281040, -443956893292224, -169392327370594, -779887029132960, 2553955646120424, 911336949734400, -3309984750560838, -390749792041728, 1127913532193492, 5128732790016, -3336370744240170, 6400659863725632, 3498693987674256, -452816807804928, -11112691890381207, -6120162057131400, 11400250680177912, -15950978768093824, 29956294112980302, 5568812044367040, 38542827680280, 6485033269800960, -86629030262374320, 518852882896560, 58391397642732420, 38095288578224640, 23373685132672742, -47709857344627968, -23741466076947528, 94473296862773248, -119872851864549420, -374456116653696, -205102524257382244, -71201376118922112, 710978560125944544, 18340291856154240]
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_3_2 : RefEq (-504) 3 refSeq6 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_4_0 : RefEq (480) 4 refSeq0 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_4_1 : RefEq (480) 4 refSeq2 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_5_0 : RefEq (-264) 5 refSeq0 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_5_1 : RefEq (-264) 5 refSeq1 := by unfold RefEq; decide
-
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8192 in
-theorem refEq_7_0 : RefEq (-24) 7 refSeq0 := by unfold RefEq; decide
 
 end XiongBridge
 
@@ -4233,7 +4419,7 @@ theorem extract_free (lam : S) (y : ℕ → S) (i₁ i₂ i₃ a b c d : S)
     (n : ℕ) (hn : n ∈ freeIndices) :
     (runElim lam y i₁ i₂ i₃ a b c d).freeEq n = 0 := by
   classical
-  have H : ∀ n ∈ freeIndices, ∃ i : Fin 19, rowNumber i = n ∧ i ≠ 1 ∧ i ≠ 2 := by decide
+  have H : ∀ n ∈ freeIndices, ∃ i : Fin 19, rowNumber i = n ∧ i ≠ 1 ∧ i ≠ 2 := by decide +kernel
   obtain ⟨i,rfl,hi,hj⟩ := H n hn
   have he := congrFun h i
   have hv := eval_polyRow lam y i₁ i₂ i₃ a b c d i
@@ -4307,7 +4493,7 @@ theorem conv_y_congr (hy : ∀ i ≤ 70, y i = z i) (b : ℕ → R) (n : ℕ) (h
 
 theorem eq_y_congr (hy : ∀ i ≤ 70, y i = z i) (lam : R) (b : ℕ → R) (n : ℕ) (hn : n ≤ 70) :
     equation lam y b n = equation lam z b n := by
-  have H : ∀ i : Fin 71, (splitPair i).1 ≤ 70 ∧ (splitPair i).2 ≤ 70 := by decide
+  have H : ∀ i : Fin 71, (splitPair i).1 ≤ 70 ∧ (splitPair i).2 ≤ 70 := by decide +kernel
   obtain ⟨hl,hr⟩ := H ⟨n,by omega⟩
   simp only [equation,conv_y_congr hy b n hn,conv_y_congr hy b _ hl,conv_y_congr hy b _ hr]
 
@@ -4318,7 +4504,7 @@ theorem mat_y_congr (hy : ∀ i ≤ 70, y i = z i) (q : Block) (hq : ∀ j, q.ro
 
 theorem run_y_congr (hy : ∀ i ≤ 70, y i = z i) (lam i₁ i₂ i₃ a b c d : R) (n : ℕ) (hn : n ≤ 70) :
     (runElim lam y i₁ i₂ i₃ a b c d).freeEq n = (runElim lam z i₁ i₂ i₃ a b c d).freeEq n := by
-  have H : ∀ q ∈ schedule, ∀ j, q.rows j ≤ 70 := by decide
+  have H : ∀ q ∈ schedule, ∀ j, q.rows j ≤ 70 := by decide +kernel
   have hs (q : Block) (hq : q ∈ schedule) (old : ℕ → R) :
       q.step lam y i₁ i₂ i₃ old = q.step lam z i₁ i₂ i₃ old := by
     have eq (j : Fin q.size) := eq_y_congr hy lam (q.base old) _ (H q hq j)
@@ -4418,11 +4604,6 @@ theorem map_freeAt {A B : Type*} [CommRing A] [CommRing B] (φ : A →+* B)
     φ (freeAt a y n) = freeAt (φ ∘ a) (φ ∘ y) n :=
   congrFun (map_runElim φ (a 0) y (a 1) (a 2) (a 3) (a 4) (a 5) (a 6) (a 7)).2 n
 
-theorem map_freeAt_of {A B : Type*} [CommRing A] [CommRing B] (φ : A →+* B)
-    (a : Fin 8 → A) (y : ℕ → A) (b : Fin 8 → B) (z : ℕ → B) (n : ℕ)
-    (ha : φ ∘ a = b) (hy : φ ∘ y = z) : φ (freeAt a y n) = freeAt b z n := by
-  rw [map_freeAt,ha,hy]
-
 theorem TaylorRel.congr {x' y' : ZMod (p^(μ+1))} {v' : Tangent p}
     (h : TaylorRel p μ w x y u) (hx : x = x') (hy : y = y') (hu : u = v') :
     TaylorRel p μ w x' y' v' := hx ▸ hy ▸ hu ▸ h
@@ -4469,7 +4650,7 @@ theorem jet_apply {p : ℕ} (a : ZMod p) (j : Fin 6) (s : ZMod p) (w : Fin 6 →
   simp [tangentValue,jet, dotProduct,Pi.single_apply,ite_mul]
 
 def derivativeSigma (k i : ℕ) : ℤ :=
-  ((ArithmeticFunction.sigma (2*k-1+70) i : ℤ) - ArithmeticFunction.sigma (2*k-1) i)/71
+  ((sigmaFast (2*k-1+70) i : ℤ) - sigmaFast (2*k-1) i)/71
 
 def refSigma (k : ℕ) (i : ℕ) : Tangent 71 :=
   if i ≤ 70 then jet (sigmaField k i) 5 (derivativeSigma k i : ZMod 71) else 0
@@ -4532,11 +4713,13 @@ theorem sigma_rel {k t μ : ℕ} (hk : 0 < k) (ht : 0 < t)
       have h := sigma_perturbation (p := 71) (by decide) (by omega : i < 71) hk ht
       let f := ZMod.castHom (pow_dvd_pow 71 (Nat.add_le_add_right hμ 1)) (ZMod (71^(μ+1)))
       have H := congrArg f h
-      change f (((ArithmeticFunction.sigma (2*(k+35*t)-1) i : ℤ) - ArithmeticFunction.sigma (2*k-1) i : ℤ) : ZMod _) =
+      simp only [← sigmaFast_eq] at H
+      change f (((sigmaFast (2*(k+35*t)-1) i : ℤ) - sigmaFast (2*k-1) i : ℤ) : ZMod _) =
         f ((71 * (t : ZMod _)) * (derivativeSigma k i : ZMod _)) at H
       simp only [Int.cast_sub,Int.cast_natCast,map_sub,map_natCast,map_mul,map_ofNat,map_intCast] at H
       rw [zero_add] at hd'
       rw [hd'] at H
+      simp only [sigmaFast_eq] at H
       push_cast at H ⊢
       linear_combination H
   · simpa only [clip,refSigma,if_neg hi] using (TaylorRel.zero (p := 71) (μ := μ) (w := w))
@@ -4559,9 +4742,6 @@ def Reference.valid (r : Reference) (k : ℕ) (lam : ℤ) (g : Grid) : Prop :=
 
 def CaseData.at71 (c : CaseData) : CaseData := {c with p := 71}
 
-theorem inv_from_one {R : Type*} [Field R] {a b : R} (h : a*b = 1) : a = b⁻¹ :=
-  eq_inv_of_mul_eq_one_left h
-
 end XiongBridge
 
 namespace XiongBridge
@@ -4577,7 +4757,7 @@ theorem jac_action (k : ℕ) (lam : ℤ) (pt : Fin 4 → ℤ) (w : Fin 6 → ZMo
   simp only [Matrix.mulVec,dotProduct,jacMatrix,Matrix.of_apply,tangentValue]
 
 set_option maxHeartbeats 1500000 in
-theorem rigidity (k t : ℕ) (hk : 0 < k) (ht : 0 < t) (lam : ℤ) (pt : Fin 4 → ℤ)
+private noncomputable def verified_rigidity (k t : ℕ) (hk : 0 < k) (ht : 0 < t) (lam : ℤ) (pt : Fin 4 → ℤ)
     (base : ∀ {μ : ℕ} (i₁ i₂ i₃ : ZMod (71^(μ+1))),
       let z := fun i => (ArithmeticFunction.sigma (2*k-1) i : ZMod (71^(μ+1)))
       i₁ * detBlock1 z = 1 → i₂ * detBlock2 z = 1 → i₃ * detBlock3 z = 1 →
@@ -4593,7 +4773,7 @@ theorem rigidity (k t : ℕ) (hk : 0 < k) (ht : 0 < t) (lam : ℤ) (pt : Fin 4 �
     (hI : let y := fun i => (ArithmeticFunction.sigma (2*(k+35*t)-1) i : ZMod (71^(L+1)))
       i₁*detBlock1 y = 1 ∧ i₂*detBlock2 y = 1 ∧ i₃*detBlock3 y = 1)
     (heq : ∀ n ∈ freeIndices, (runElim (v 4) (fun i => (ArithmeticFunction.sigma (2*(k+35*t)-1) i : ZMod _))
-      i₁ i₂ i₃ (v 0) (v 1) (v 2) (v 3)).freeEq n = 0) : False := by
+      i₁ i₂ i₃ (v 0) (v 1) (v 2) (v 3)).freeEq n = 0) : PLift (False) := ⟨by
   let : Fact (Nat.Prime 71) := ⟨by decide⟩
   let v₀ : Fin 5 → ℤ := ![pt 0,pt 1,pt 2,pt 3,lam]
   choose lift hlift using fun i => ZMod.intCast_surjective (v i)
@@ -4698,7 +4878,26 @@ theorem rigidity (k t : ℕ) (hk : 0 < k) (ht : 0 < t) (lam : ℤ) (pt : Fin 4 �
     rw [hfy,E block1 hI.1,E block2 hI.2.1,E block3 hI.2.2] at H'
     exact H'
   rw [mov] at H
-  exact (jac_action k lam pt w j).trans H.eq_zero_imp
+  exact (jac_action k lam pt w j).trans H.eq_zero_imp⟩
+
+theorem rigidity (k t : ℕ) (hk : 0 < k) (ht : 0 < t) (lam : ℤ) (pt : Fin 4 → ℤ)
+    (base : ∀ {μ : ℕ} (i₁ i₂ i₃ : ZMod (71^(μ+1))),
+      let z := fun i => (ArithmeticFunction.sigma (2*k-1) i : ZMod (71^(μ+1)))
+      i₁ * detBlock1 z = 1 → i₂ * detBlock2 z = 1 → i₃ * detBlock3 z = 1 →
+      ∀ n ∈ freeIndices, (runElim (lam : ZMod _) z i₁ i₂ i₃ (pt 0) (pt 1) (pt 2) (pt 3)).freeEq n = 0)
+    (hB : let z := sigmaField (p := 71) k
+      detBlock1 z ≠ 0 ∧ detBlock2 z ≠ 0 ∧ detBlock3 z ≠ 0)
+    (hJ : (jacMatrix k lam pt).det ≠ 0)
+    (L : ℕ) (hL : L = 1+padicValNat 71 t)
+    (v : Fin 5 → ZMod (71^(L+1)))
+    (hred : ∀ i, ZMod.castHom (dvd_pow_self 71 (by omega : L+1 ≠ 0)) (ZMod 71) (v i) =
+      ((![pt 0,pt 1,pt 2,pt 3,lam] : Fin 5 → ℤ) i : ZMod 71))
+    (i₁ i₂ i₃ : ZMod (71^(L+1)))
+    (hI : let y := fun i => (ArithmeticFunction.sigma (2*(k+35*t)-1) i : ZMod (71^(L+1)))
+      i₁*detBlock1 y = 1 ∧ i₂*detBlock2 y = 1 ∧ i₃*detBlock3 y = 1)
+    (heq : ∀ n ∈ freeIndices, (runElim (v 4) (fun i => (ArithmeticFunction.sigma (2*(k+35*t)-1) i : ZMod _))
+      i₁ i₂ i₃ (v 0) (v 1) (v 2) (v 3)).freeEq n = 0) : False :=
+  (verified_rigidity k t hk ht lam pt base hB hJ L hL v hred i₁ i₂ i₃ hI heq).down
 
 end XiongBridge
 
@@ -4729,7 +4928,7 @@ local instance (c : CaseData) : Fact c.at71.p.Prime := ⟨by change Nat.Prime 71
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1000000 in
-theorem surviving_weight (c₀ : CaseData) (g : Grid) (refs : List Reference) (lam₀ : ℤ)
+private noncomputable def verified_surviving_weight (c₀ : CaseData) (g : Grid) (refs : List Reference) (lam₀ : ℤ)
     (hmem : c₀.at71 ∈ allCases) (hk0 : c₀.k0 ≤ 7)
     (hD1 : caseMinor c₀.at71 c₀.m1 = ofListMod 71 c₀.d1)
     (hD2 : caseMinor c₀.at71 c₀.m2 = ofListMod 71 c₀.d2)
@@ -4739,7 +4938,7 @@ theorem surviving_weight (c₀ : CaseData) (g : Grid) (refs : List Reference) (l
     (hvalid : ∀ r ∈ refs, r.valid c₀.k0 lam₀ g)
     (hLam : fastLam c₀.at71 = (lam₀ : ZMod 71))
     (k : ℕ) (hk : 2≤k) (he : 2*k ≡ 2*c₀.k0 [MOD 70])
-    (b : ℕ → ℂ) (h0 : b 0 = 0) (hb : Multiplicative b) (hprod : Multiplicative (product k b)) : k = c₀.k0 := by
+    (b : ℕ → ℂ) (h0 : b 0 = 0) (hb : Multiplicative b) (hprod : Multiplicative (product k b)) : PLift (k = c₀.k0) := ⟨by
   by_contra hne
   have hres : k % 35 = c₀.k0 % 35 := by
     change 2*k % 70 = 2*c₀.k0 % 70 at he
@@ -4813,7 +5012,20 @@ theorem surviving_weight (c₀ : CaseData) (g : Grid) (refs : List Reference) (l
     rw [← hk']
     have H := hfree n hn
     change (runElim (φ lam) (φ ∘ Y) _ _ _ _ _ _ _).freeEq n = 0 at H
-    rwa [hσ] at H
+    rwa [hσ] at H⟩
+
+theorem surviving_weight (c₀ : CaseData) (g : Grid) (refs : List Reference) (lam₀ : ℤ)
+    (hmem : c₀.at71 ∈ allCases) (hk0 : c₀.k0 ≤ 7)
+    (hD1 : caseMinor c₀.at71 c₀.m1 = ofListMod 71 c₀.d1)
+    (hD2 : caseMinor c₀.at71 c₀.m2 = ofListMod 71 c₀.d2)
+    (hG : ∀ x : ℕ, caseMatrix c₀.at71 (x : ZMod 71) = Grid.eval 71 g x)
+    (hre : (c₀.roots.map (fun x => (x : ZMod 71))) = refs.map (fun r => (r.pt 0 : ZMod 71)))
+    (hnodup : (refs.map (fun r => (r.pt 0 : ZMod 71))).Nodup)
+    (hvalid : ∀ r ∈ refs, r.valid c₀.k0 lam₀ g)
+    (hLam : fastLam c₀.at71 = (lam₀ : ZMod 71))
+    (k : ℕ) (hk : 2≤k) (he : 2*k ≡ 2*c₀.k0 [MOD 70])
+    (b : ℕ → ℂ) (h0 : b 0 = 0) (hb : Multiplicative b) (hprod : Multiplicative (product k b)) : k = c₀.k0 :=
+  (verified_surviving_weight c₀ g refs lam₀ hmem hk0 hD1 hD2 hG hre hnodup hvalid hLam k hk he b h0 hb hprod).down
 
 end XiongBridge
 
@@ -4839,93 +5051,28 @@ abbrev CellTable := ℕ → Fin 16 → List ℕ
 end XiongBridge
 
 namespace XiongBridge
-def coordLayout : List (List ℕ) := [
-  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-  [2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-  [0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0],
-  [0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0],
-  [3,0,0,49,0,0,0,65,0,0,0,0,0,0,0,0],
-  [0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0],
-  [0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-  [4,66,0,98,0,0,0,131,0,177,0,0,193,0,0,0],
-  [4,66,0,98,0,0,0,131,0,177,0,0,193,0,0,0],
-  [4,0,0,66,0,0,0,98,0,0,0,0,0,0,0,0],
-  [4,66,0,98,0,0,0,131,0,177,0,0,193,0,0,0],
-  [0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0],
-  [4,66,0,98,0,0,0,131,0,177,0,0,193,0,0,0],
-  [0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-  [0,0,0,0,0,0,0,3,0,49,0,0,65,0,0,0],
-  [5,83,0,131,0,177,0,196,257,274,0,0,306,0,0,0],
-  [5,83,0,131,0,177,0,196,257,274,0,0,306,0,0,0],
-  [5,83,0,131,0,0,0,180,0,242,0,0,274,0,0,0],
-  [5,83,0,131,0,177,0,196,257,274,0,0,306,0,0,0],
-  [0,0,0,3,0,49,0,0,0,65,0,0,0,0,0,0],
-  [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],
-  [5,83,0,131,0,0,0,180,0,242,0,0,274,0,0,0],
-  [5,83,0,131,0,177,0,196,257,274,0,0,306,0,0,0],
-  [0,0,0,0,0,0,0,4,66,98,0,0,131,0,177,193],
-  [5,83,0,131,0,177,0,196,258,290,0,0,323,0,369,385],
-  [5,83,0,131,0,0,0,180,0,242,0,0,274,0,0,0],
-  [5,83,0,131,0,177,0,196,258,290,0,0,323,0,369,385],
-  [0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0],
-  [5,83,0,131,177,193,0,212,274,306,0,0,339,0,385,401],
-  [0,0,0,0,0,0,0,4,0,66,0,0,98,0,0,0],
-  [6,100,0,164,225,242,0,277,354,387,0,0,435,0,481,497],
-  [6,100,0,164,225,242,0,277,354,387,0,0,435,0,481,497],
-  [0,0,0,0,0,0,0,4,66,98,0,0,131,0,177,193],
-  [6,100,0,164,0,226,0,261,338,371,0,0,419,0,0,0],
-  [0,3,0,0,49,0,0,0,65,0,0,0,0,0,0,0],
-  [0,0,0,4,66,98,0,0,0,131,0,177,0,0,193,0],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [6,100,0,164,0,226,0,261,338,371,0,0,419,0,0,0],
-  [0,0,0,0,0,0,0,4,66,98,0,0,131,0,177,193],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [0,0,0,4,66,98,0,0,0,131,0,177,0,0,193,0],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [6,100,0,164,0,226,0,261,338,371,0,0,419,0,0,0],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [0,0,0,0,0,0,0,5,83,131,0,177,196,257,274,306],
-  [6,100,0,164,226,258,0,293,371,419,0,465,484,545,562,594],
-  [6,100,0,164,0,226,0,261,339,387,0,0,436,0,498,530],
-  [0,0,0,0,0,0,0,5,83,131,0,177,196,257,274,306],
-  [0,0,0,4,66,98,0,0,0,131,0,177,0,0,193,0],
-  [6,100,0,164,226,258,0,293,371,419,0,465,484,545,562,594],
-  [6,100,0,164,0,226,0,261,339,387,0,0,436,0,498,530],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [0,4,66,0,98,0,0,0,131,0,177,0,0,193,0,0],
-  [0,0,0,0,0,0,0,5,83,131,0,177,196,257,274,306],
-  [6,100,0,164,226,258,0,293,371,419,0,0,468,0,530,562],
-  [6,100,162,196,258,290,0,325,403,451,497,513,532,593,610,642],
-  [0,0,0,0,0,0,0,0,0,3,0,49,0,0,65,0],
-  [6,100,162,196,258,290,0,325,403,451,497,513,532,593,610,642],
-  [7,117,0,197,274,307,0,358,451,500,0,0,564,0,626,658],
-  [0,4,66,0,98,0,0,0,131,0,177,0,0,193,0,0],
-  [7,117,194,229,306,339,0,390,483,532,593,609,628,689,706,738],
-  [6,100,0,164,226,258,0,293,370,403,0,449,467,0,513,529],
-  [0,0,0,0,0,0,0,5,83,131,0,0,180,0,242,274],
-  [7,117,194,229,307,355,401,422,515,564,625,642,676,737,754,786],
-  [0,0,0,5,83,131,177,0,0,196,257,274,0,0,306,0],
-  [0,0,0,0,0,0,0,5,83,131,0,177,196,257,274,306],
-  [0,4,0,0,66,0,0,0,98,0,0,0,0,0,0,0]]
+def bitField (z offset width : ℕ) := (z >>> offset) % (1 <<< width)
+
+def layoutAt (n : ℕ) (j : Fin 16) :=
+  let row := 0x15ac0000000000000000c8000000088000002002ab26914813216400431581400000000000000054100268000045204c80000164862b028000000a1d8abd5c6a9429cc7206d664acd3675310f40f3ed147a001700000218ac0a00000000000000026cc26020075b8400cb5d2540082391500034034a9b958ab33c98ca618f363001569a3a9887a07938000018400002c800860000000640011010011c6953a0047000007e38d6c004da28ca001e81e23d0a652986405f2e365a94009241190a434034420008400000c800060000000000000000000083142994a619017cb8d96a5002490464290d00cfce350a003b0000069aed2a00411c8a8001a019ef2691481321640043158140000000000000003d100000c20000164004300000003200088080075f0980801d6e10032d749500208e454000d00ce3214fa00370000061aad0a0039000a8001a019b2caa35117a3a400d35da540082391500034033580018400002c80086000000064220200000006869a45204c8590010c56050000000000000000c8214fa00370000061aad0a0039000a8001a0197ccaa35117a3a400d35da540082391500034032e44d22902642c800862b0280000000000000005850980801d6e10032d749500208e454000d00ca9400000034c00005daa90a0039000a8001a01941c26020075b8400cb5d2540082391500034032760018400002c80086000000064220200000004a90980801d6e10032d749500208e454000d00c94800000000000000000800000000000000000118426020075b8400cb5d25400823915000340320e84c0400eb7080196ba4a80104722a0006806402612c8008600000c84404000000000000000079000000034c00005daa90a0039000a8001a018e1426020075b8400cb5d2540082391500034031b50018400002c8008600000006422020000000360000000000000000042000000032000000c0064c00000034c00005daa90a0039000a8001a018c3184b200218000032110100000000000000001667cbc400db0000186b246800f4712a000680628cf978801b6000030d648d001e8e254000d00c4f80000000c800001100008000000000000000092325820055800009a451b000612c90c002b02923000000000000000000000000001000000000214c15c8014600002490464001640043000ac0a3dc00000022800003d000b800000008600158146f30572005180000924119000590010c002b028d130964004300000642202000000000000000017800000013400002290264001640043000ac0a2a400000022800003d000b80000000860015814540000000000000000008000000000000000000a300000000000000420000000320001800000011c00000013400002290264001640043000ac0a1ec00000022800003d000b800000008600158143300000004d000008a4099000590010c002b0285100000009a00001148132000b2002180056050980000000420000064000300000000000000001280000000000000000000000000000000010001e80000003080000590010c0000000c800220203c00000000000000020000000000000000000005e0000000c200001640043000000032000880809c0000000000000000006400000004400000100d00000003080000590010c0000000c800220200d00000006100000b2002180000001900044040180000000000000000000000000000000004000280000000000000000000400000000000000000280000000000000000008400000006400000180400000000000000000000000000000800000000600000000000000000001000000000000000000400000000000000000000000000000000000800000000000000000000000000000000000000800000000000000000000000000000000000000 >>> (155*n)
+  let cell := bitField row (9*j.val) 9
+  if cell=0 then 0 else 16*(bitField row 144 11+cell/8)+cell%8
+
+def tableBits (p : ℕ) : ℕ := if p≤128 then 7 else 8
 
 def unpackBase (p : ℕ) : ℕ → ℕ → List ℕ
   | 0,_ => []
   | n+1,k => if k=0 then [] else k%p :: unpackBase p n (k/p)
 
-def decodeTable (p : ℕ) (data : List ℕ) : CellTable := fun n j =>
-  let code := XiongDet.entry coordLayout n j
-  if code=0 then [] else unpackBase p (code%16) ((data[n]?.getD 0) / p^(code/16))
+def decodeTable (p data : ℕ) : CellTable := fun n j =>
+  let code := layoutAt n j
+  let bits := tableBits p
+  if code=0 then [] else unpackBase (2^bits) (code%16) (bitField data (bits*(code/16)) (bits*(code%16)))
 
 end XiongBridge
 
 namespace XiongPacked
 open Polynomial
-
-def powerBase : ℕ := 2^128
 
 theorem eval_step (P : Polynomial ℕ) (x : ℕ) :
     P.eval x = P.coeff 0 + P.divX.eval x * x := by
@@ -4947,39 +5094,6 @@ theorem digit_spec (P : Polynomial ℕ) (B : ℕ) (h : P.eval 1 < B) (i : ℕ) :
       (by have := eval_step P.divX 1; simp only [mul_one] at this; omega)
       (by have := eval_step P.divX 1; simp only [mul_one] at this; omega)
 
-def equalDigits (p : ℕ) : ℕ → ℕ → ℕ → Bool
-  | 0,a,b => a == b
-  | k+1,a,b => if a=b then true else
-    a%powerBase%p == b%powerBase%p && equalDigits p k (a/powerBase) (b/powerBase)
-
-theorem equalDigits_spec (p k a b : ℕ) (h : equalDigits p k a b) (i : ℕ) :
-    (a/powerBase^i)%powerBase%p = (b/powerBase^i)%powerBase%p := by
-  induction k generalizing a b i with
-  | zero => have he : a=b := beq_iff_eq.mp h; rw [he]
-  | succ k ih =>
-    by_cases he : a=b
-    · rw [he]
-    simp only [equalDigits,if_neg he,Bool.and_eq_true,beq_iff_eq] at h
-    cases i with
-    | zero => simpa using h.1
-    | succ i => simpa only [pow_succ',← Nat.div_div_eq_div_mul] using ih _ _ h.2 i
-
-abbrev Value := ℕ × ℕ
-
-def test (p : ℕ) (x y : Value) := x.2 < powerBase && y.2 < powerBase && equalDigits p 32 x.1 y.1
-
-noncomputable def packHom : Polynomial ℕ →+* Value := (evalRingHom powerBase).prod (evalRingHom 1)
-
-theorem agree_spec (p : ℕ) (P Q : Polynomial ℕ) (h : test p (packHom P) (packHom Q)) :
-    P.map (Nat.castRingHom (ZMod p)) = Q.map (Nat.castRingHom (ZMod p)) := by
-  change ((decide (P.eval 1 < powerBase) && decide (Q.eval 1 < powerBase)) && _) = true at h
-  simp only [Bool.and_eq_true] at h
-  ext i
-  have H := equalDigits_spec p _ _ _ h.2 i
-  change (P.eval powerBase / _) % _ % p = (Q.eval powerBase / _) % _ % p at H
-  rw [digit_spec _ _ (of_decide_eq_true h.1.1),digit_spec _ _ (of_decide_eq_true h.1.2)] at H
-  simpa only [coeff_map,Nat.coe_castRingHom,ZMod.natCast_mod] using congrArg (fun n : ℕ => (n : ZMod p)) H
-
 end XiongPacked
 
 namespace XiongPacked
@@ -4992,8 +5106,6 @@ def monNat (k j : Fin 16) : ℕ :=
 
 variable {R S : Type*} [CommSemiring R] [CommSemiring S]
 
-def horner (x : R) (cs : List ℕ) : R := cs.foldr (fun (a : ℕ) h => (a : R)+x*h) 0
-
 def mixed (x : R) (cs : Fin 16 → List ℕ) (j : Fin 16) : R :=
   (List.ofFn fun k => horner x (cs k) * monNat k j).sum
 
@@ -5003,10 +5115,6 @@ theorem map_horner (φ : R →+* S) (x : R) (cs : List ℕ) :
   | nil => exact map_zero φ
   | cons a cs ih => change φ ((a : R)+x*horner x cs) = (a : S)+φ x*horner (φ x) cs
                     rw [map_add,map_mul,map_natCast,ih]
-
-theorem map_mixed (φ : R →+* S) (x : R) (cs : Fin 16 → List ℕ) (j : Fin 16) :
-    φ (mixed x cs j) = mixed (φ x) cs j := by
-  simp [mixed,map_horner]
 
 def conv (y b : ℕ → R) (n : ℕ) : R := ((List.range' 1 (n-1)).map (fun i => y (n-i)*b i)).sum
 
@@ -5031,27 +5139,522 @@ def constraints (x : R) (c : CaseData) (T : CellTable) (g : Grid) (j : Fin 16) :
       let f : R := if i=1 then v.2.1 else if i=2 then v.1 else 1
       (f*s (rowNumber i),mixed x (Grid.poly g i) j+f*r (rowNumber i))
 
-theorem map_constraints (φ : R →+* S) (x : R) (c : CaseData) (T : CellTable) (g : Grid) (j : Fin 16) :
-    (constraints x c T g j).map (fun t => (φ t.1,φ t.2)) = constraints (φ x) c T g j := by
-  simp only [constraints,cached_eq,List.map_append,List.map_map,List.map_cons,List.map_nil,List.map_ofFn,
-    Function.comp_def,map_zero,map_one,map_mul,map_add,map_natCast,map_mixed,
+open Polynomial
+noncomputable def ev {R : Type*} [CommSemiring R] (f : R →+* ℕ) (b : ℕ) :
+    Polynomial R →+* ℕ := (evalRingHom b).comp (mapRingHom f)
+
+theorem coeff_le_total {R : Type*} [CommSemiring R] (f : R →+* ℕ) (P : Polynomial R) (i : ℕ) :
+    f (P.coeff i) ≤ ev f 1 P := by
+  let Q := P.map f
+  change _ ≤ Q.eval 1
+  have H : Q.coeff i = f (P.coeff i) := coeff_map ..
+  rw [← H, Polynomial.eval_eq_sum]
+  by_cases h : i ∈ Q.support
+  · simpa [Polynomial.sum] using Finset.single_le_sum (f := fun j => Q.coeff j) (fun _ _ => Nat.zero_le _) h
+  · simp [Polynomial.notMem_support_iff.mp h]
+
+theorem ev_digit {R : Type*} [CommSemiring R] (f : R →+* ℕ) (P : Polynomial R) (B i : ℕ)
+    (h : ev f 1 P < B) : ev f B P / B^i % B = f (P.coeff i) := by
+  exact (digit_spec (P.map f) B h i).trans (coeff_map ..)
+
+abbrev One := Polynomial ℕ
+abbrev Two := Polynomial One
+abbrev Three := Polynomial Two
+abbrev Four := Polynomial Three
+
+noncomputable def atFour (a b c d : ℕ) : Four →+* ℕ :=
+  ev (ev (ev (ev (RingHom.id ℕ) a) b) c) d
+
+def radix : ℕ := 1 <<< 64
+def rb : ℕ := 1 <<< 416
+def rc : ℕ := 1 <<< 1648
+def rd : ℕ := 1 <<< 5344
+
+def chunks (B : ℕ) (f : ℕ → ℕ → Bool) : ℕ → ℕ → ℕ → Bool
+  | 0,a,b => a == b
+  | n+1,a,b => if a=b then true else f (a%B) (b%B) && chunks B f n (a/B) (b/B)
+
+theorem chunks_spec {B n a b : ℕ} {f : ℕ → ℕ → Bool} (hr : ∀ a, f a a = true)
+    (h : chunks B f n a b) (i : ℕ) : f (a/B^i%B) (b/B^i%B) := by
+  induction n generalizing a b i with
+  | zero => have he : a=b := beq_iff_eq.mp h; rw [he]; exact hr _
+  | succ n ih =>
+    by_cases he : a=b
+    · rw [he]; exact hr _
+    simp only [chunks,if_neg he,Bool.and_eq_true] at h
+    cases i with
+    | zero => simpa using h.1
+    | succ i => simpa only [pow_succ',← Nat.div_div_eq_div_mul] using ih h.2 i
+
+theorem chunks_refl (B n a : ℕ) (f : ℕ → ℕ → Bool) : chunks B f n a a := by
+  cases n <;> simp [chunks]
+
+def compareFour (p : ℕ) :=
+  chunks rd (chunks rc (chunks rb (chunks radix (fun a b => a%p == b%p) 16) 8) 8) 8
+
+theorem compareFour_spec {p : ℕ} (P Q : Four)
+    (bounds : ∀ S ∈ [P,Q], atFour 1 1 1 1 S < radix ∧ atFour radix 1 1 1 S < rb ∧
+        atFour radix rb 1 1 S < rc ∧ atFour radix rb rc 1 S < rd)
+    (h : compareFour p (atFour radix rb rc rd P) (atFour radix rb rc rd Q))
+    (l k j i : ℕ) :
+    ((((P.coeff l).coeff k).coeff j).coeff i)%p = ((((Q.coeff l).coeff k).coeff j).coeff i)%p := by
+  let A := ev (RingHom.id ℕ) radix
+  let B := ev A rb
+  let C := ev B rc
+  let one := ev (RingHom.id ℕ) 1
+  have E (S : Four) (hs : S ∈ [P,Q]) := bounds S hs
+  have hd (S : Four) (hs : S ∈ [P,Q]) := ev_digit C S rd l (E S hs).2.2.2
+  have hc (S : Four) (hs : S ∈ [P,Q]) := ev_digit B (S.coeff l) rc k
+    ((coeff_le_total (ev B 1) S l).trans_lt (E S hs).2.2.1)
+  have hb (S : Four) (hs : S ∈ [P,Q]) := ev_digit A ((S.coeff l).coeff k) rb j
+    ((coeff_le_total (ev A 1) _ k).trans_lt ((coeff_le_total (ev (ev A 1) 1) S l).trans_lt (E S hs).2.1))
+  have ha (S : Four) (hs : S ∈ [P,Q]) := ev_digit (RingHom.id ℕ) (((S.coeff l).coeff k).coeff j) radix i
+    ((coeff_le_total one _ j).trans_lt ((coeff_le_total (ev one 1) _ k).trans_lt
+      ((coeff_le_total (ev (ev one 1) 1) S l).trans_lt (E S hs).1)))
+  have hp : P ∈ [P,Q] := by simp
+  have hq : Q ∈ [P,Q] := by simp
+  have d := chunks_spec (fun a => chunks_refl _ _ a _) h l
+  change chunks rc _ 8 (ev C rd P / _ % _) (ev C rd Q / _ % _) = true at d
+  rw [hd P hp,hd Q hq] at d
+  have c := chunks_spec (fun a => chunks_refl _ _ a _) d k
+  rw [hc P hp,hc Q hq] at c
+  have b := chunks_spec (fun a => chunks_refl _ _ a _) c j
+  rw [hb P hp,hb Q hq] at b
+  have a := chunks_spec (fun a => beq_self_eq_true (a%p)) b i
+  rw [ha P hp,ha Q hq] at a
+  exact beq_iff_eq.mp a
+
+open XiongBridge XiongElim Polynomial
+
+variable {R S : Type*} [CommSemiring R] [CommSemiring S]
+
+def mono4 (b c d : R) (k : Fin 16) : R :=
+  let v := columnPowers k
+  b^v.1 * c^v.2.1 * d^v.2.2
+
+def mix4 (a b c d : R) (row : Fin 16 → List ℕ) : R :=
+  (List.ofFn fun k => horner a (row k) * mono4 b c d k).sum
+
+def systemBy (cv : (ℕ → ℕ) → (ℕ → R) → ℕ → R) (rowValue : (Fin 16 → List ℕ) → R) (a b c d : R) (C : CaseData) (T : CellTable) (g : Grid) : List (R × R) :=
+  let y (i) := sigmaFast (2*C.k0-1) i % C.p
+  let lam := ((fastLam C).val : R)
+  let v := cached 71 (fun i => rowValue (T i))
+  let s := cached 71 (cv y v)
+  let r := cached 71 (rhs lam v s)
+  [(v 0,0),(v 1,1),(v 2,a),(v 3,b),(v 4,c),(v 7,d)] ++
+    nonprime.map (fun n => (v n,v (splitPair n).1*v (splitPair n).2)) ++
+    solvedRows.map (fun n => (s n,r n)) ++
+    List.ofFn fun i : Fin 19 =>
+      let f : R := if i=1 then c else if i=2 then b else 1
+      (f*s (rowNumber i),rowValue (Grid.poly g i)+f*r (rowNumber i))
+
+def systemWith (cv : (ℕ → ℕ) → (ℕ → R) → ℕ → R) (a b c d : R) (C : CaseData) (T : CellTable) (g : Grid) :=
+  systemBy cv (mix4 a b c d) a b c d C T g
+
+def system4 (a b c d : R) (C : CaseData) (T : CellTable) (g : Grid) :=
+  systemWith (fun f => conv (fun i => (f i : R))) a b c d C T g
+
+theorem map_mix4 (φ : R →+* S) (a b c d : R) (row : Fin 16 → List ℕ) :
+    φ (mix4 a b c d row) = mix4 (φ a) (φ b) (φ c) (φ d) row := by
+  simp [mix4,mono4,map_horner]
+
+theorem map_system4 (φ : R →+* S) (a b c d : R) (C : CaseData) (T : CellTable) (g : Grid) :
+    (system4 a b c d C T g).map (fun t => (φ t.1,φ t.2)) = system4 (φ a) (φ b) (φ c) (φ d) C T g := by
+  simp only [system4,systemWith,systemBy,cached_eq,List.map_append,List.map_map,List.map_cons,List.map_nil,List.map_ofFn,
+    Function.comp_def,map_zero,map_one,map_mul,map_add,map_natCast,map_mix4,
     conv,map_list_sum,List.map_map,rhs,apply_ite φ]
 
-def checks (c : CaseData) (T : CellTable) (g : Grid) :=
-  (List.finRange 16).all fun j => (constraints (powerBase,1) c T g j).all fun t => test c.p t.1 t.2
+abbrev Scores := ℕ × ℕ × ℕ × ℕ × ℕ
 
-theorem reducedChecks (c : CaseData) (T : CellTable) (g : Grid) (h : checks c T g) (j : Fin 16) (x : ZMod c.p) :
-    ∀ t ∈ constraints x c T g j, t.1 = t.2 := by
-  let φ : Polynomial ℕ →+* ZMod c.p := (evalRingHom x).comp (mapRingHom (Nat.castRingHom _))
-  have hφ : φ X = x := by simp [φ]
-  have hB : packHom X = (powerBase,1) := by ext <;> simp [packHom]
-  rw [← hφ,← map_constraints]
+noncomputable def points : Four →+* Scores :=
+  (atFour 1 1 1 1).prod ((atFour radix 1 1 1).prod ((atFour radix rb 1 1).prod
+    ((atFour radix rb rc 1).prod (atFour radix rb rc rd))))
+
+def bounded (s : Scores) := s.1 < radix && s.2.1 < rb && s.2.2.1 < rc && s.2.2.2.1 < rd
+
+def good4 (p : ℕ) (s t : Scores) :=
+  bounded s && bounded t && compareFour p s.2.2.2.2 t.2.2.2.2
+
+def check4 (C : CaseData) (T : CellTable) (g : Grid) :=
+  (system4 ((1,radix,radix,radix,radix) : Scores) (1,1,rb,rb,rb) (1,1,1,rc,rc) (1,1,1,1,rd) C T g).all
+    (fun t => good4 C.p t.1 t.2)
+
+noncomputable def evalAt {U V : Type*} [CommSemiring U] [CommSemiring V] (f : U →+* V) (x : V) :
+    Polynomial U →+* V := (evalRingHom x).comp (mapRingHom f)
+
+theorem evalAt_congr {U V : Type*} [CommSemiring U] [CommSemiring V] (f : U →+* V) (x : V)
+    (P Q : Polynomial U) (h : ∀ i, f (P.coeff i) = f (Q.coeff i)) : evalAt f x P = evalAt f x Q := by
+  apply congrArg (Polynomial.eval x)
+  apply Polynomial.ext
+  intro i
+  simpa only [coe_mapRingHom,coeff_map] using h i
+
+theorem good4_spec {p : ℕ} (a b c d : ZMod p) (P Q : Four) (h : good4 p (points P) (points Q)) :
+    let φ := evalAt (evalAt (evalAt (evalAt (Nat.castRingHom (ZMod p)) a) b) c) d
+    φ P = φ Q := by
+  simp only [good4,Bool.and_eq_true,bounded,decide_eq_true_eq] at h
+  have E := compareFour_spec (p := p) P Q (fun S hs => by
+    rcases List.mem_cons.mp hs with rfl | hs
+    · exact ⟨h.1.1.1.1.1,h.1.1.1.1.2,h.1.1.1.2,h.1.1.2⟩
+    · have he := List.mem_singleton.mp hs; subst S
+      exact ⟨h.1.2.1.1.1,h.1.2.1.1.2,h.1.2.1.2,h.1.2.2⟩) h.2
+  apply evalAt_congr; intro l
+  apply evalAt_congr; intro k
+  apply evalAt_congr; intro j
+  apply evalAt_congr; intro i
+  exact (ZMod.natCast_eq_natCast_iff ..).mpr (E l k j i)
+
+noncomputable def xa : Four := C (C (C X))
+noncomputable def xb : Four := C (C X)
+noncomputable def xc : Four := C X
+noncomputable def xd : Four := X
+
+def coeffs (f : ℕ → ℕ) := 0 :: (List.range' 1 70).map f
+
+noncomputable def polySeq : List ℕ → Polynomial ℕ
+  | [] => 0
+  | a::r => C a + X*polySeq r
+
+theorem polySeq_coeff (r : List ℕ) (n : ℕ) : (polySeq r).coeff n = r[n]?.getD 0 := by
+  induction r generalizing n with
+  | nil => simp [polySeq]
+  | cons a r ih =>
+    cases n <;> simp [polySeq,coeff_X_mul,ih]
+
+theorem polySeq_eval (r : List ℕ) (b : ℕ) : (polySeq r).eval b = horner b r := by
+  induction r with
+  | nil => simp [polySeq,horner]
+  | cons a r ih =>
+    change (C a + X*polySeq r).eval b = a+b*horner b r
+    simp [ih]
+
+theorem pos_coeff (f : ℕ → ℕ) (n : ℕ) (hn : n ≤ 70) :
+    (polySeq (coeffs f)).coeff n = if n=0 then 0 else f n := by
+  rw [polySeq_coeff]
+  cases n with
+  | zero => rfl
+  | succ n =>
+    simp [coeffs,show n<70 by omega,Nat.add_comm]
+
+def convWord (y b : ℕ → ℕ) : ℕ → ℕ :=
+  let u := coeffs y
+  let v := coeffs b
+  let base := 2^((horner 1 u * horner 1 v).log2+1)
+  let word := horner base u * horner base v
+  fun n => (word / base^n) % base
+
+theorem convWord_eq (y b : ℕ → ℕ) (n : ℕ) (hn : n ≤ 70) :
+    convWord y b n = conv y b n := by
+  let U := polySeq (coeffs b)
+  let V := polySeq (coeffs y)
+  let base := 2^((horner 1 (coeffs y) * horner 1 (coeffs b)).log2+1)
+  have he (z : ℕ) : (U*V).eval z = horner z (coeffs y)*horner z (coeffs b) := by
+    simp only [U,V,eval_mul,polySeq_eval,mul_comm]
+  have hB : (U*V).eval 1 < base := by rw [he]; exact Nat.lt_log2_self
+  have H := digit_spec (U*V) base hB n
+  rw [he] at H
+  change _ = _ at H
+  rw [show convWord y b n = (U*V).coeff n from H,coeff_mul,Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  change _ = ∑ i ∈ Finset.Ico 1 n, y (n-i)*b i
+  rw [Finset.sum_range_succ]
+  simp only [V,pos_coeff y 0 (by omega),Nat.sub_self,if_true,mul_zero,add_zero]
+  have hz : U.coeff 0 = 0 := by simp [U,pos_coeff b 0 (by omega)]
+  cases n with
+  | zero => simp
+  | succ n =>
+    rw [Finset.range_eq_Ico,← Finset.sum_Ico_consecutive _ (by decide : 0 ≤ 1) (by omega : 1 ≤ n+1)]
+    simp only [show Finset.Ico (0:ℕ) 1 = {0} by decide,Finset.sum_singleton,Nat.sub_zero,hz,zero_mul,zero_add]
+    apply Finset.sum_congr rfl
+    intro i hi
+    obtain ⟨hl,hh⟩ := Finset.mem_Ico.mp hi
+    simp [U,pos_coeff _ i (by omega),pos_coeff _ (n+1-i) (by omega),
+      show i ≠ 0 by omega,show n+1-i ≠ 0 by omega,mul_comm]
+
+def equations {R : Type*} [CommSemiring R] (a b c d l : R) (v s : ℕ → R) (g : Fin 19 → R) : List (R × R) :=
+  let r := rhs l v s
+  [(v 0,0),(v 1,1),(v 2,a),(v 3,b),(v 4,c),(v 7,d)] ++
+    nonprime.map (fun n => (v n,v (splitPair n).1*v (splitPair n).2)) ++
+    solvedRows.map (fun n => (s n,r n)) ++
+    List.ofFn fun i : Fin 19 =>
+      let f : R := if i=1 then c else if i=2 then b else 1
+      (f*s (rowNumber i),g i+f*r (rowNumber i))
+
+theorem map_equations {R S : Type*} [CommSemiring R] [CommSemiring S] (φ : R →+* S) (a b c d l : R)
+    (v s : ℕ → R) (g : Fin 19 → R) :
+    (equations a b c d l v s g).map (fun t => (φ t.1,φ t.2)) =
+      equations (φ a) (φ b) (φ c) (φ d) (φ l) (φ ∘ v) (φ ∘ s) (φ ∘ g) := by
+  simp only [equations,rhs,List.map_append,List.map_map,List.map_cons,List.map_nil,List.map_ofFn,
+    Function.comp_def,map_zero,map_one,map_mul,map_add,apply_ite φ]
+
+def ordered : Subsemiring (ℕ × ℕ) where
+  carrier := {t | t.1 ≤ t.2}
+  zero_mem' := (le_refl (0:ℕ))
+  one_mem' := (le_refl (1:ℕ))
+  add_mem' := fun {x y} h g => Nat.add_le_add (show x.1≤x.2 from h) (show y.1≤y.2 from g)
+  mul_mem' := fun {x y} h g => Nat.mul_le_mul (show x.1≤x.2 from h) (show y.1≤y.2 from g)
+
+theorem equations_mono (a b c d l L cap : ℕ) (v s V S : ℕ → ℕ) (g G : Fin 19 → ℕ)
+    (hl : l ≤ L) (hv : ∀ i, v i ≤ V i) (hs : ∀ i, s i ≤ S i) (hg : ∀ i, g i ≤ G i)
+    (H : ∀ e ∈ equations a b c d L V S G, e.1 < cap ∧ e.2 < cap) :
+    ∀ e ∈ equations a b c d l v s g, e.1 < cap ∧ e.2 < cap := by
+  let diag (n : ℕ) : ordered := ⟨(n,n),Nat.le_refl n⟩
+  let f := (RingHom.fst ℕ ℕ).comp ordered.subtype
+  let h := (RingHom.snd ℕ ℕ).comp ordered.subtype
+  let ll : ordered := ⟨(l,L),hl⟩
+  let vv i : ordered := ⟨(v i,V i),hv i⟩
+  let ss i : ordered := ⟨(s i,S i),hs i⟩
+  let gg i : ordered := ⟨(g i,G i),hg i⟩
+  let es := equations (diag a) (diag b) (diag c) (diag d) ll vv ss gg
+  have ea : es.map (fun t => (f t.1,f t.2)) = equations a b c d l v s g := map_equations .. 
+  have eb : es.map (fun t => (h t.1,h t.2)) = equations a b c d L V S G := map_equations ..
+  rw [← ea]
+  intro e he
+  obtain ⟨t,ht,rfl⟩ := List.mem_map.mp he
+  rw [← eb] at H
+  have hb := H _ (List.mem_map_of_mem (f := fun t => (h t.1,h t.2)) ht)
+  exact ⟨(show f t.1 ≤ h t.1 from t.1.property).trans_lt hb.1,
+    (show f t.2 ≤ h t.2 from t.2.property).trans_lt hb.2⟩
+
+theorem unpack_eq_base (n z : ℕ) : unpack n z = unpackBase 256 n z := by
+  induction n generalizing z with
+  | zero => rfl
+  | succ n ih => simp only [XiongBridge.unpack,unpackBase]; split_ifs <;> simp only [ih]
+
+def maximumCell (n : ℕ) := List.replicate n 255
+
+theorem eval_max {p : ℕ} (hp : p ≤ 256) (hp0 : 0<p) (x n z : ℕ) :
+    horner x (unpackBase p n z) ≤ horner x (maximumCell n) := by
+  induction n generalizing z with
+  | zero => exact le_refl 0
+  | succ n ih =>
+    rw [unpackBase]
+    split_ifs
+    · exact Nat.zero_le _
+    · change z%p+x*horner x (unpackBase p n (z/p)) ≤ 255+x*horner x (maximumCell n)
+      exact Nat.add_le_add (by have := Nat.mod_lt z (by omega : 0<p); omega) (Nat.mul_le_mul_left _ (ih _))
+
+theorem mix_mono {a b c d : ℕ} (t T : Fin 16 → List ℕ) (h : ∀ j, horner a (t j) ≤ horner a (T j)) :
+    mix4 a b c d t ≤ mix4 a b c d T := by
+  simp only [mix4,List.sum_ofFn]
+  exact Finset.sum_le_sum fun j _ => Nat.mul_le_mul_right _ (h j)
+
+def tableMax (n : ℕ) (j : Fin 16) := maximumCell ((layoutAt n j)%16)
+
+theorem table_le (p : ℕ) (ds : ℕ) (a b c d n : ℕ) :
+    mix4 a b c d (decodeTable p ds n) ≤ mix4 a b c d (tableMax n) := by
+  apply mix_mono
+  intro j
+  simp only [decodeTable,tableMax]
+  split_ifs
+  · exact Nat.zero_le _
+  · apply eval_max
+    · unfold tableBits; split <;> decide
+    · positivity
+
+def systemMax (a b c d : ℕ) :=
+  let v := cached 71 (fun i => mix4 a b c d (tableMax i))
+  let s := cached 71 (conv (fun _ => 255) v)
+  equations a b c d 255 v s (fun _ => mix4 a b c d (fun _ => maximumCell 7))
+
+theorem system_bound (C : CaseData) (ds : ℕ) (g : Grid) (hp : C.p ≤ 256) (hp0 : 0<C.p)
+    (a b c d cap : ℕ)
+    (h : (systemMax a b c d).all fun t => (t.1<cap) && (t.2<cap)) :
+    ∀ t ∈ system4 a b c d C (decodeTable C.p ds) g, t.1<cap ∧ t.2<cap := by
+  let : NeZero C.p := ⟨hp0.ne'⟩
+  have hg (i j) : horner a (Grid.poly g i j) ≤ horner a (maximumCell 7) := by
+    rw [Grid.poly,unpack_eq_base]; apply eval_max (by decide) (by decide)
+  have hh := List.all_eq_true.mp h
+  simp only [systemMax,cached_eq,Bool.and_eq_true,decide_eq_true_eq] at hh
+  let y (i) := sigmaFast (2*C.k0-1) i % C.p
+  let v (i) := mix4 a b c d (decodeTable C.p ds i)
+  let V (i) := mix4 a b c d (tableMax i)
+  let G := fun _ : Fin 19 => mix4 a b c d (fun _ => maximumCell 7)
+  have hv := table_le C.p ds a b c d
+  have hs (n) : conv y v n ≤ conv (fun _ => 255) V n := by
+    change (∑ i ∈ Finset.Ico 1 n, y (n-i)*v i) ≤ ∑ i ∈ Finset.Ico 1 n, 255*V i
+    apply Finset.sum_le_sum; intro i _
+    exact Nat.mul_le_mul (by dsimp [y]; have := Nat.mod_lt (sigmaFast (2*C.k0-1) (n-i)) hp0; omega) (hv i)
+  have hl : (fastLam C).val ≤ 255 := by have := ZMod.val_lt (fastLam C); omega
+  have E := equations_mono a b c d _ 255 cap v (conv y v) V (conv (fun _ => 255) V)
+    (fun i => mix4 a b c d (Grid.poly g i)) G hl hv hs (fun i => mix_mono _ _ (hg i)) hh
+  simpa only [system4,systemWith,systemBy,cached_eq,equations,v,V,y,G,Nat.cast_id] using E
+
+set_option maxRecDepth 8192 in
+private def caps : {_u : Unit // ((systemMax 1 1 1 1).all fun t => (t.1<radix) && (t.2<radix)) ∧
+    ((systemMax radix 1 1 1).all fun t => (t.1<rb) && (t.2<rb)) ∧
+    ((systemMax radix rb 1 1).all fun t => (t.1<rc) && (t.2<rc)) ∧
+    ((systemMax radix rb rc 1).all fun t => (t.1<rd) && (t.2<rd))} :=
+  ⟨(),by decide +kernel⟩
+
+def shiftPack (b : ℕ) : List ℕ → ℕ
+  | [] => 0
+  | a::r => a+(shiftPack b r <<< b)
+theorem shiftPack_eq (b : ℕ) (s : List ℕ) : shiftPack b s = horner (2^b) s := by
+  induction s with
+  | nil => rfl
+  | cons a r h => change a+(shiftPack b r <<< b) = a+2^b*horner (2^b) r; rw [h,Nat.shiftLeft_eq,Nat.mul_comm]
+
+def shiftConv (f g : ℕ → ℕ) : ℕ → ℕ :=
+  let u := coeffs f
+  let v := coeffs g
+  let k := (horner 1 u * horner 1 v).log2+1
+  let word := shiftPack k u * shiftPack k v
+  fun n => (word >>> (k*n)) % (1 <<< k)
+
+theorem shiftConv_eq (f g : ℕ → ℕ) : shiftConv f g = convWord f g := by
+  funext n
+  simp only [shiftConv,convWord,shiftPack_eq,Nat.shiftRight_eq_div_pow,Nat.shiftLeft_eq,one_mul,pow_mul]
+
+def fastCv (f g : ℕ → ℕ) (n : ℕ) := if n ≤ 70 then shiftConv f g n else conv f g n
+theorem fastCv_eq : fastCv = conv := by
+  funext f g n
+  unfold fastCv
+  split_ifs with h
+  · rw [shiftConv_eq,convWord_eq _ _ _ h]
+  · rfl
+
+def bitMix (A B C D : ℕ) (row : Fin 16 → List ℕ) :=
+  (List.ofFn fun k => match row k with
+    | [] => 0
+    | h::t =>
+      let e := columnPowers k
+      (h + (shiftPack A t <<< A)) <<< (B*e.1 + C*e.2.1 + D*e.2.2)).sum
+
+theorem bitMix_eq (A B C D : ℕ) : bitMix A B C D = mix4 (2^A) (2^B) (2^C) (2^D) := by
+  funext r
+  unfold mix4 bitMix
+  apply congrArg List.sum
+  apply congrArg List.ofFn
+  funext k
+  cases r k with
+  | nil => simp [horner]
+  | cons h t =>
+    simp only [mono4,Nat.shiftLeft_eq,shiftPack_eq,pow_add,pow_mul]
+    change (h+horner (2^A) t * 2^A)*_ = (h+2^A*horner (2^A) t)*_
+    rw [Nat.mul_comm (horner _ _) (2^A)]
+
+theorem mixShift (a b c d : ℕ) :
+    bitMix a b c d = mix4 (1 <<< a) (1 <<< b) (1 <<< c) (1 <<< d) := by
+  simpa only [Nat.shiftLeft_eq,one_mul] using bitMix_eq a b c d
+
+theorem fixedMix : bitMix 64 416 1648 5344 = mix4 radix rb rc rd :=
+  mixShift 64 416 1648 5344
+
+def oneCheck (C : CaseData) (T : CellTable) (g : Grid) :=
+  (systemBy fastCv (bitMix 64 416 1648 5344) radix rb rc rd C T g).all
+    fun t => compareFour C.p t.1 t.2
+
+theorem oneFull (C : CaseData) (T : CellTable) (g : Grid) (h : oneCheck C T g) :
+    (system4 radix rb rc rd C T g).all (fun t => compareFour C.p t.1 t.2) := by
+  let F (c : (ℕ → ℕ) → (ℕ → ℕ) → ℕ → ℕ) (m : (Fin 16 → List ℕ) → ℕ) :=
+    (systemBy c m radix rb rc rd C T g).all (fun t => compareFour C.p t.1 t.2)
+  have h₁ : F conv (bitMix 64 416 1648 5344) = true :=
+    Eq.mp (congrArg (fun c => F c (bitMix 64 416 1648 5344) = true) fastCv_eq) h
+  have h₂ := Eq.mp (congrArg (fun m => F conv m = true) fixedMix) h₁
+  simpa only [F,system4,systemWith,Nat.cast_id] using h₂
+
+def belowAt (A B D E : ℕ) (s : Scores) := s.1 < A && s.2.1 < B && s.2.2.1 < D && s.2.2.2.1 < E
+
+theorem projectSystem (φ : Scores →+* ℕ) (a b c d : Scores) (A B D E : ℕ)
+    (ea : φ a = A) (eb : φ b = B) (ec : φ c = D) (ed : φ d = E)
+    (C : CaseData) (T : CellTable) (g : Grid) (t : Scores × Scores) (ht : t ∈ system4 a b c d C T g) :
+    (φ t.1,φ t.2) ∈ system4 A B D E C T g := by
+  subst A; subst B; subst D; subst E
+  rw [← map_system4]
+  exact List.mem_map_of_mem (f := fun t => (φ t.1,φ t.2)) ht
+
+theorem allPoints (A B D E : ℕ) (C : CaseData) (T : CellTable) (g : Grid) (test : ℕ → ℕ → Bool)
+    (s₁ : ∀ t ∈ system4 (1:ℕ) 1 1 1 C T g, t.1<A ∧ t.2<A)
+    (s₂ : ∀ t ∈ system4 A 1 1 1 C T g, t.1<B ∧ t.2<B)
+    (s₃ : ∀ t ∈ system4 A B 1 1 C T g, t.1<D ∧ t.2<D)
+    (s₄ : ∀ t ∈ system4 A B D 1 C T g, t.1<E ∧ t.2<E)
+    (s₅ : ∀ t ∈ system4 A B D E C T g, test t.1 t.2 = true) :
+    (system4 ((1,A,A,A,A):Scores) (1,1,B,B,B) (1,1,1,D,D) (1,1,1,1,E) C T g).all
+      (fun t => belowAt A B D E t.1 && belowAt A B D E t.2 && test t.1.2.2.2.2 t.2.2.2.2.2) := by
+  apply List.all_eq_true.mpr
   intro t ht
-  obtain ⟨e,he,rfl⟩ := List.mem_map.mp ht
-  have H := List.all_eq_true.mp h j (List.mem_finRange _)
-  rw [← hB,← map_constraints] at H
-  have hh := List.all_eq_true.mp H _ (List.mem_map_of_mem (f := fun t => (packHom t.1,packHom t.2)) he)
-  exact congrArg (Polynomial.eval x) (agree_spec c.p e.1 e.2 hh)
+  let f₁ := RingHom.fst ℕ (ℕ × ℕ × ℕ × ℕ)
+  let q₁ := RingHom.snd ℕ (ℕ × ℕ × ℕ × ℕ)
+  let f₂ := (RingHom.fst ℕ (ℕ × ℕ × ℕ)).comp q₁
+  let q₂ := (RingHom.snd ℕ (ℕ × ℕ × ℕ)).comp q₁
+  let f₃ := (RingHom.fst ℕ (ℕ × ℕ)).comp q₂
+  let q₃ := (RingHom.snd ℕ (ℕ × ℕ)).comp q₂
+  let f₄ := (RingHom.fst ℕ ℕ).comp q₃
+  let f₅ := (RingHom.snd ℕ ℕ).comp q₃
+  let a : Scores := (1,A,A,A,A)
+  let b : Scores := (1,1,B,B,B)
+  let c : Scores := (1,1,1,D,D)
+  let d : Scores := (1,1,1,1,E)
+  have m₁ := projectSystem f₁ a b c d 1 1 1 1 rfl rfl rfl rfl C T g t ht
+  have m₂ := projectSystem f₂ a b c d A 1 1 1 rfl rfl rfl rfl C T g t ht
+  have m₃ := projectSystem f₃ a b c d A B 1 1 rfl rfl rfl rfl C T g t ht
+  have m₄ := projectSystem f₄ a b c d A B D 1 rfl rfl rfl rfl C T g t ht
+  have m₅ := projectSystem f₅ a b c d A B D E rfl rfl rfl rfl C T g t ht
+  have H := s₁ _ m₁
+  have I := s₂ _ m₂
+  have J := s₃ _ m₃
+  have K := s₄ _ m₄
+  have L := s₅ _ m₅
+  simp only [belowAt,Bool.and_eq_true,decide_eq_true_eq]
+  exact ⟨⟨⟨⟨⟨H.1,I.1⟩,J.1⟩,K.1⟩,⟨⟨⟨H.2,I.2⟩,J.2⟩,K.2⟩⟩,L⟩
+
+theorem pairMembers (l : List (ℕ × ℕ)) (f : ℕ → ℕ → Bool)
+    (h : l.all (fun t : ℕ × ℕ => f t.1 t.2) = true) : ∀ t ∈ l, f t.1 t.2 = true := List.all_eq_true.mp h
+theorem checkedPairs (C : CaseData) (T : CellTable) (g : Grid) (h : oneCheck C T g) :
+    ∀ t ∈ system4 radix rb rc rd C T g, compareFour C.p t.1 t.2 = true :=
+  pairMembers (system4 radix rb rc rd C T g) (compareFour C.p) (oneFull C T g h)
+theorem packedPredicate_eq (p : ℕ) : (fun t : Scores × Scores => belowAt radix rb rc rd t.1 && belowAt radix rb rc rd t.2 &&
+      compareFour p t.1.2.2.2.2 t.2.2.2.2.2) = (fun t => good4 p t.1 t.2) := rfl
+def atScores (C : CaseData) (T : CellTable) (g : Grid) (f : Scores × Scores → Bool) :=
+  (system4 ((1,radix,radix,radix,radix):Scores) (1,1,rb,rb,rb) (1,1,1,rc,rc) (1,1,1,1,rd) C T g).all f
+theorem boundedSystem (C : CaseData) (ds : ℕ) (g : Grid) (hp : C.p ≤ 256) (hp0 : 0<C.p) (h : oneCheck C (decodeTable C.p ds) g) :
+    atScores C (decodeTable C.p ds) g (fun t => belowAt radix rb rc rd t.1 && belowAt radix rb rc rd t.2 &&
+      compareFour C.p t.1.2.2.2.2 t.2.2.2.2.2) :=
+  allPoints radix rb rc rd C (decodeTable C.p ds) g (compareFour C.p) (system_bound C ds g hp hp0 1 1 1 1 radix caps.property.1) (system_bound C ds g hp hp0 radix 1 1 1 rb caps.property.2.1)
+    (system_bound C ds g hp hp0 radix rb 1 1 rc caps.property.2.2.1) (system_bound C ds g hp hp0 radix rb rc 1 rd caps.property.2.2.2) (checkedPairs C (decodeTable C.p ds) g h)
+theorem oneSound (C : CaseData) (ds : ℕ) (g : Grid) (hp : C.p ≤ 256) (hp0 : 0<C.p)
+    (h : oneCheck C (decodeTable C.p ds) g) : check4 C (decodeTable C.p ds) g := by
+  let F (z : Scores × Scores → Bool) := atScores C (decodeTable C.p ds) g z = true
+  exact Eq.mp (congrArg F (packedPredicate_eq C.p)) (boundedSystem C ds g hp hp0 h)
+
+set_option maxHeartbeats 1500000 in
+private noncomputable def verified_reduced4 (C₀ : CaseData) (T : CellTable) (g : Grid) (h : check4 C₀ T g)
+    (j : Fin 16) (x : ZMod C₀.p) : PLift (∀ t ∈ constraints x C₀ T g j, t.1 = t.2) := ⟨by
+  classical
+  let : CommSemiring Four := @Polynomial.commSemiring Three (@Polynomial.commSemiring Two (@Polynomial.commSemiring One (@Polynomial.commSemiring ℕ inferInstance)))
+  let v := columnPowers j
+  let b : ZMod C₀.p := v.1
+  let c : ZMod C₀.p := v.2.1
+  let d : ZMod C₀.p := v.2.2
+  let φ := evalAt (evalAt (evalAt (evalAt (Nat.castRingHom _) x) b) c) d
+  have E (a b' c' d' : ℕ) : atFour a b' c' d' xa = a ∧ atFour a b' c' d' xb = b' ∧
+      atFour a b' c' d' xc = c' ∧ atFour a b' c' d' xd = d' := by
+    simp [xa,xb,xc,xd,atFour,ev]
+  have pa : points xa = (1,radix,radix,radix,radix) := (Prod.ext (E 1 1 1 1).1 (Prod.ext (E radix 1 1 1).1 (Prod.ext (E radix rb 1 1).1 (Prod.ext (E radix rb rc 1).1 (E radix rb rc rd).1))))
+  have pb : points xb = (1,1,rb,rb,rb) := (Prod.ext (E 1 1 1 1).2.1 (Prod.ext (E radix 1 1 1).2.1 (Prod.ext (E radix rb 1 1).2.1 (Prod.ext (E radix rb rc 1).2.1 (E radix rb rc rd).2.1))))
+  have pc : points xc = (1,1,1,rc,rc) := (Prod.ext (E 1 1 1 1).2.2.1 (Prod.ext (E radix 1 1 1).2.2.1 (Prod.ext (E radix rb 1 1).2.2.1 (Prod.ext (E radix rb rc 1).2.2.1 (E radix rb rc rd).2.2.1))))
+  have pd : points xd = (1,1,1,1,rd) := (Prod.ext (E 1 1 1 1).2.2.2 (Prod.ext (E radix 1 1 1).2.2.2 (Prod.ext (E radix rb 1 1).2.2.2 (Prod.ext (E radix rb rc 1).2.2.2 (E radix rb rc rd).2.2.2))))
+  have hs : (system4 xa xb xc xd C₀ T g).map (fun t => (points t.1,points t.2)) =
+      system4 ((1,radix,radix,radix,radix) : Scores) (1,1,rb,rb,rb) (1,1,1,rc,rc) (1,1,1,1,rd) C₀ T g := by
+    rw [map_system4,pa,pb,pc,pd]
+  have z : (system4 xa xb xc xd C₀ T g).map (fun t => (φ t.1,φ t.2)) = constraints x C₀ T g j := by
+    rw [map_system4]
+    have hm (r : Fin 16 → List ℕ) : mix4 x b c d r = mixed x r j := by
+      simp [mix4,mixed,mono4,monNat,b,c,d,v]
+    simp only [φ,evalAt,xa,xb,xc,xd,RingHom.coe_comp,Function.comp_apply,coe_evalRingHom,
+      coe_mapRingHom,map_X,map_C,eval_X,eval_C]
+    simp only [system4,systemWith,systemBy,constraints,hm,b,c,d,v,sigmaField,sigmaFast_eq,ZMod.val_natCast]
+  rw [← z]
+  intro t ht
+  obtain ⟨u,hu,rfl⟩ := List.mem_map.mp ht
+  apply good4_spec
+  apply List.all_eq_true.mp h (points u.1,points u.2)
+  rw [← hs]
+  exact List.mem_map_of_mem (f := fun t => (points t.1,points t.2)) hu⟩
+
+theorem reduced4 (C₀ : CaseData) (T : CellTable) (g : Grid) (h : check4 C₀ T g)
+    (j : Fin 16) (x : ZMod C₀.p) : ∀ t ∈ constraints x C₀ T g j, t.1 = t.2 :=
+  (verified_reduced4 C₀ T g h j x).down
 
 end XiongPacked
 
@@ -5071,12 +5674,11 @@ private theorem skip_inverse (y : ℕ → R) (a b c : R) (i : ℕ) :
   rw [one_mul]
   exact Matrix.det_fin_zero
 
-theorem step_selected (q : Block) (shape : q.Shape) (lam : R) (y b old : ℕ → R)
+private noncomputable def verified_step_selected (q : Block) (shape : q.Shape) (lam : R) (y b old : ℕ → R)
     (i₁ i₂ i₃ : R) (hold : Agrees b old q.lo)
     (hm : ∀ n ≤ 70, 1 < (splitPair n).2 → b n = b (splitPair n).1 * b (splitPair n).2)
     (he : ∀ j, equation lam y b (q.rows j) = 0)
-    (hinv : q.inverse i₁ i₂ i₃ * (q.mat y).det = 1) :
-    Agrees b (q.step lam y i₁ i₂ i₃ old) q.hi := by
+    (hinv : q.inverse i₁ i₂ i₃ * (q.mat y).det = 1) : PLift (Agrees b (q.step lam y i₁ i₂ i₃ old) q.hi) := ⟨by
   obtain ⟨hl,hh,hinj,hc,hr⟩ := shape
   let x := fun j => b (q.holes j)
   let base := q.base old
@@ -5120,7 +5722,15 @@ theorem step_selected (q : Block) (shape : q.Shape) (lam : R) (y b old : ℕ →
     change q.inverse i₁ i₂ i₃ * ((q.mat y).det * x j) = x j
     rw [← mul_assoc, hinv, one_mul]
   intro i hi
-  simpa only [Block.step, hx] using hfull i hi
+  simpa only [Block.step, hx] using hfull i hi⟩
+
+theorem step_selected (q : Block) (shape : q.Shape) (lam : R) (y b old : ℕ → R)
+    (i₁ i₂ i₃ : R) (hold : Agrees b old q.lo)
+    (hm : ∀ n ≤ 70, 1 < (splitPair n).2 → b n = b (splitPair n).1 * b (splitPair n).2)
+    (he : ∀ j, equation lam y b (q.rows j) = 0)
+    (hinv : q.inverse i₁ i₂ i₃ * (q.mat y).det = 1) :
+    Agrees b (q.step lam y i₁ i₂ i₃ old) q.hi :=
+  (verified_step_selected q shape lam y b old i₁ i₂ i₃ hold hm he hinv).down
 
 theorem runElim_candidates (lam : R) (y b : ℕ → R) (i₁ i₂ i₃ : R)
     (h₀ : b 0 = 0) (h₁ : b 1 = 1)
@@ -5138,41 +5748,41 @@ theorem runElim_candidates (lam : R) (y b : ℕ → R) (i₁ i₂ i₃ : R)
   have next (q : Block) (s : q.Shape) (hr : ∀ j, q.rows j ∈ solvedRows) {old : ℕ → R} (h : Agrees b old q.lo)
       (u : q.inverse i₁ i₂ i₃ * (q.mat y).det = 1) :=
     step_selected q s lam y b old i₁ i₂ i₃ h hm (fun j => he _ (hr j)) u
-  have t1 := next (unitBlock 5) (by unfold Block.Shape; decide) (by decide) t₀ (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t2 := next (skipBlock 7) (by unfold Block.Shape; decide) (by decide) t1 (skip_inverse y i₁ i₂ i₃ _)
-  have t3 := next (block1) (by unfold Block.Shape; decide) (by decide) t2 (by change i₁ * (block1.mat y).det = 1; simpa only [detBlock1, detEval_eq] using hI₁)
-  have t4 := next (block2) (by unfold Block.Shape; decide) (by decide) t3 (by change i₂ * (block2.mat y).det = 1; simpa only [detBlock2, detEval_eq] using hI₂)
-  have t5 := next (unitBlock 23) (by unfold Block.Shape; decide) (by decide) t4 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t6 := next (unitBlock 25) (by unfold Block.Shape; decide) (by decide) t5 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t7 := next (unitBlock 27) (by unfold Block.Shape; decide) (by decide) t6 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t8 := next (unitBlock 29) (by unfold Block.Shape; decide) (by decide) t7 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t9 := next (block3) (by unfold Block.Shape; decide) (by decide) t8 (by change i₃ * (block3.mat y).det = 1; simpa only [detBlock3, detEval_eq] using hI₃)
-  have t10 := next (skipBlock 35) (by unfold Block.Shape; decide) (by decide) t9 (skip_inverse y i₁ i₂ i₃ _)
-  have t11 := next (skipBlock 36) (by unfold Block.Shape; decide) (by decide) t10 (skip_inverse y i₁ i₂ i₃ _)
-  have t12 := next (unitBlock 37) (by unfold Block.Shape; decide) (by decide) t11 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t13 := next (skipBlock 39) (by unfold Block.Shape; decide) (by decide) t12 (skip_inverse y i₁ i₂ i₃ _)
-  have t14 := next (skipBlock 40) (by unfold Block.Shape; decide) (by decide) t13 (skip_inverse y i₁ i₂ i₃ _)
-  have t15 := next (unitBlock 41) (by unfold Block.Shape; decide) (by decide) t14 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t16 := next (unitBlock 43) (by unfold Block.Shape; decide) (by decide) t15 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t17 := next (skipBlock 45) (by unfold Block.Shape; decide) (by decide) t16 (skip_inverse y i₁ i₂ i₃ _)
-  have t18 := next (skipBlock 46) (by unfold Block.Shape; decide) (by decide) t17 (skip_inverse y i₁ i₂ i₃ _)
-  have t19 := next (unitBlock 47) (by unfold Block.Shape; decide) (by decide) t18 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t20 := next (unitBlock 49) (by unfold Block.Shape; decide) (by decide) t19 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t21 := next (skipBlock 51) (by unfold Block.Shape; decide) (by decide) t20 (skip_inverse y i₁ i₂ i₃ _)
-  have t22 := next (skipBlock 52) (by unfold Block.Shape; decide) (by decide) t21 (skip_inverse y i₁ i₂ i₃ _)
-  have t23 := next (unitBlock 53) (by unfold Block.Shape; decide) (by decide) t22 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t24 := next (skipBlock 55) (by unfold Block.Shape; decide) (by decide) t23 (skip_inverse y i₁ i₂ i₃ _)
-  have t25 := next (skipBlock 56) (by unfold Block.Shape; decide) (by decide) t24 (skip_inverse y i₁ i₂ i₃ _)
-  have t26 := next (skipBlock 57) (by unfold Block.Shape; decide) (by decide) t25 (skip_inverse y i₁ i₂ i₃ _)
-  have t27 := next (skipBlock 58) (by unfold Block.Shape; decide) (by decide) t26 (skip_inverse y i₁ i₂ i₃ _)
-  have t28 := next (unitBlock 59) (by unfold Block.Shape; decide) (by decide) t27 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t29 := next (unitBlock 61) (by unfold Block.Shape; decide) (by decide) t28 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t30 := next (skipBlock 63) (by unfold Block.Shape; decide) (by decide) t29 (skip_inverse y i₁ i₂ i₃ _)
-  have t31 := next (unitBlock 64) (by unfold Block.Shape; decide) (by decide) t30 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t32 := next (skipBlock 66) (by unfold Block.Shape; decide) (by decide) t31 (skip_inverse y i₁ i₂ i₃ _)
-  have t33 := next (unitBlock 67) (by unfold Block.Shape; decide) (by decide) t32 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
-  have t34 := next (skipBlock 69) (by unfold Block.Shape; decide) (by decide) t33 (skip_inverse y i₁ i₂ i₃ _)
-  have t35 := next (skipBlock 70) (by unfold Block.Shape; decide) (by decide) t34 (skip_inverse y i₁ i₂ i₃ _)
+  have t1 := next (unitBlock 5) shape_unitBlock_5 (by decide) t₀ (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t2 := next (skipBlock 7) shape_skipBlock_7 (by decide) t1 (skip_inverse y i₁ i₂ i₃ _)
+  have t3 := next (block1) shape_block1 (by decide) t2 (by change i₁ * (block1.mat y).det = 1; simpa only [detBlock1, detEval_eq] using hI₁)
+  have t4 := next (block2) shape_block2 (by decide) t3 (by change i₂ * (block2.mat y).det = 1; simpa only [detBlock2, detEval_eq] using hI₂)
+  have t5 := next (unitBlock 23) shape_unitBlock_23 (by decide) t4 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t6 := next (unitBlock 25) shape_unitBlock_25 (by decide) t5 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t7 := next (unitBlock 27) shape_unitBlock_27 (by decide) t6 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t8 := next (unitBlock 29) shape_unitBlock_29 (by decide) t7 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t9 := next (block3) shape_block3 (by decide) t8 (by change i₃ * (block3.mat y).det = 1; simpa only [detBlock3, detEval_eq] using hI₃)
+  have t10 := next (skipBlock 35) shape_skipBlock_35 (by decide) t9 (skip_inverse y i₁ i₂ i₃ _)
+  have t11 := next (skipBlock 36) shape_skipBlock_36 (by decide) t10 (skip_inverse y i₁ i₂ i₃ _)
+  have t12 := next (unitBlock 37) shape_unitBlock_37 (by decide) t11 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t13 := next (skipBlock 39) shape_skipBlock_39 (by decide) t12 (skip_inverse y i₁ i₂ i₃ _)
+  have t14 := next (skipBlock 40) shape_skipBlock_40 (by decide) t13 (skip_inverse y i₁ i₂ i₃ _)
+  have t15 := next (unitBlock 41) shape_unitBlock_41 (by decide) t14 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t16 := next (unitBlock 43) shape_unitBlock_43 (by decide) t15 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t17 := next (skipBlock 45) shape_skipBlock_45 (by decide) t16 (skip_inverse y i₁ i₂ i₃ _)
+  have t18 := next (skipBlock 46) shape_skipBlock_46 (by decide) t17 (skip_inverse y i₁ i₂ i₃ _)
+  have t19 := next (unitBlock 47) shape_unitBlock_47 (by decide) t18 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t20 := next (unitBlock 49) shape_unitBlock_49 (by decide) t19 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t21 := next (skipBlock 51) shape_skipBlock_51 (by decide) t20 (skip_inverse y i₁ i₂ i₃ _)
+  have t22 := next (skipBlock 52) shape_skipBlock_52 (by decide) t21 (skip_inverse y i₁ i₂ i₃ _)
+  have t23 := next (unitBlock 53) shape_unitBlock_53 (by decide) t22 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t24 := next (skipBlock 55) shape_skipBlock_55 (by decide) t23 (skip_inverse y i₁ i₂ i₃ _)
+  have t25 := next (skipBlock 56) shape_skipBlock_56 (by decide) t24 (skip_inverse y i₁ i₂ i₃ _)
+  have t26 := next (skipBlock 57) shape_skipBlock_57 (by decide) t25 (skip_inverse y i₁ i₂ i₃ _)
+  have t27 := next (skipBlock 58) shape_skipBlock_58 (by decide) t26 (skip_inverse y i₁ i₂ i₃ _)
+  have t28 := next (unitBlock 59) shape_unitBlock_59 (by decide) t27 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t29 := next (unitBlock 61) shape_unitBlock_61 (by decide) t28 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t30 := next (skipBlock 63) shape_skipBlock_63 (by decide) t29 (skip_inverse y i₁ i₂ i₃ _)
+  have t31 := next (unitBlock 64) shape_unitBlock_64 (by decide) t30 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t32 := next (skipBlock 66) shape_skipBlock_66 (by decide) t31 (skip_inverse y i₁ i₂ i₃ _)
+  have t33 := next (unitBlock 67) shape_unitBlock_67 (by decide) t32 (unit_inverse y hy i₁ i₂ i₃ _ (by decide))
+  have t34 := next (skipBlock 69) shape_skipBlock_69 (by decide) t33 (skip_inverse y i₁ i₂ i₃ _)
+  have t35 := next (skipBlock 70) shape_skipBlock_70 (by decide) t34 (skip_inverse y i₁ i₂ i₃ _)
   let e := runElim lam y i₁ i₂ i₃ (b 2) (b 3) (b 4) (b 7)
   have hv : Agrees b e.bVal 70 := by
     simp only [e, runElim_eq]
@@ -5208,7 +5818,7 @@ theorem mix_grid {p : ℕ} [Fact p.Prime] (x : ℕ) (g : Grid) (i : Fin 19) (j :
 
 set_option maxRecDepth 8192 in
 theorem sample_eq (c : CaseData) [Fact c.p.Prime] (hp : c.p<512) (T : CellTable) (g : Grid)
-    (h : checks c T g) (j : Fin 16) (x : ZMod c.p) (i : Fin 19)
+    (h : check4 c T g) (j : Fin 16) (x : ZMod c.p) (i : Fin 19)
     (hUnits : let y := sigmaField (p := c.p) c.k0
       detBlock1 y ≠ 0 ∧ detBlock2 y ≠ 0 ∧ detBlock3 y ≠ 0) :
     let y := sigmaField (p := c.p) c.k0
@@ -5219,7 +5829,7 @@ theorem sample_eq (c : CaseData) [Fact c.p.Prime] (hp : c.p<512) (T : CellTable)
   let b := fun n => mixed x (T n) j
   let s := convolution y b
   let v := node (K := ZMod c.p) j
-  have H := reducedChecks c T g h j x
+  have H := reduced4 c T g h j x
   simp only [constraints,cached_eq,List.forall_mem_append,List.forall_mem_cons,List.not_mem_nil,
     false_implies,implies_true,and_true,List.forall_mem_map,List.forall_mem_ofFn_iff,
     ZMod.natCast_zmod_val,fastLam_eq c hp,conv_eq] at H
@@ -5249,9 +5859,8 @@ theorem sample_eq (c : CaseData) [Fact c.p.Prime] (hp : c.p<512) (T : CellTable)
   change rowFactor v.1 v.2.1 i * s n = mixed x (Grid.poly g i) j + rowFactor v.1 v.2.1 i * rhs lam b s n at eq
   exact sub_eq_of_eq_add eq
 
-theorem packedMatrix (c : CaseData) [Fact c.p.Prime] (hc : c ∈ allCases) (T : CellTable) (g : Grid)
-    (h : checks c T g) (hN : (sampleNorm c.p : ZMod c.p) ≠ 0) (x : ℕ) :
-    caseMatrix c (x : ZMod c.p) = Grid.eval c.p g x := by
+private noncomputable def verified_packedMatrix (c : CaseData) [Fact c.p.Prime] (hc : c ∈ allCases) (T : CellTable) (g : Grid)
+    (h : check4 c T g) (hN : (sampleNorm c.p : ZMod c.p) ≠ 0) (x : ℕ) : PLift (caseMatrix c (x : ZMod c.p) = Grid.eval c.p g x) := ⟨by
   have hp := (caseFacts hc).2.2.2.2.2.2.2.2
   let C := sampleColumns (ZMod c.p)
   have hu : IsUnit C := C.isUnit_iff_isUnit_det.mpr (isUnit_iff_ne_zero.mpr ((squareRows_spec hp C).symm.trans_ne hN))
@@ -5268,4579 +5877,802 @@ theorem packedMatrix (c : CaseData) [Fact c.p.Prime] (hc : c ∈ allCases) (T : 
       monomVec_apply,sampleColumn,y,u] using H : (caseMatrix c ↑x * C) i j = _).trans E
   obtain ⟨v,hv⟩ := hu
   have H := congrArg (fun m => m * (↑v⁻¹ : Matrix (Fin 16) (Fin 16) (ZMod c.p))) hs
-  simpa only [← hv,Matrix.mul_assoc,Units.mul_inv,Matrix.mul_one] using H
+  simpa only [← hv,Matrix.mul_assoc,Units.mul_inv,Matrix.mul_one] using H⟩
+
+theorem packedMatrix (c : CaseData) [Fact c.p.Prime] (hc : c ∈ allCases) (T : CellTable) (g : Grid)
+    (h : check4 c T g) (hN : (sampleNorm c.p : ZMod c.p) ≠ 0) (x : ℕ) :
+    caseMatrix c (x : ZMod c.p) = Grid.eval c.p g x :=
+  (verified_packedMatrix c hc T g h hN x).down
+
+end XiongPacked
+
+namespace XiongPacked
+
+open XiongBridge XiongElim XiongDet
+
+open Polynomial
+def gradList (f : Fin 6 → ZMod 71) := List.ofFn fun j => (f j).val
+noncomputable def gradPoly (f : Fin 6 → ZMod 71) := polySeq (gradList f)
+def gradWord (f : Fin 6 → ZMod 71) := shiftPack 32 (gradList f)
+
+theorem gradCoeff (f : Fin 6 → ZMod 71) (j : Fin 6) : (gradPoly f).coeff j.val = (f j).val := by
+  simp only [gradPoly,polySeq_coeff,gradList,List.getElem?_ofFn,dif_pos j.isLt,Option.getD_some]
+
+theorem gradBound (f : Fin 6 → ZMod 71) : (gradPoly f).eval 1 ≤ 420 := by
+  have E : ∀ l : List ℕ, (∀ a ∈ l, a ≤ 70) → horner 1 l ≤ l.length*70 := by
+    intro l; induction l with
+    | nil => simp [horner]
+    | cons h t ih =>
+      intro H; have hh := H h (by simp)
+      have ht := ih (fun a ha => H a (by simp [ha]))
+      change h+1*horner 1 t ≤ (t.length+1)*70; omega
+  rw [gradPoly,polySeq_eval]
+  apply le_trans (E _ ?_)
+  · simp [gradList]
+  · intro a ha; obtain ⟨j,rfl⟩ := List.mem_ofFn.mp ha
+    have := ZMod.val_lt (f j); omega
+
+noncomputable def convolutionGrad (y b : ℕ → Tangent 71) (n : ℕ) :=
+  ∑ i ∈ Finset.Ico 1 n, (C (y (n-i)).fst.val * gradPoly (b i).snd + C (b i).fst.val * gradPoly (y (n-i)).snd)
+
+theorem convGradBound (y b : ℕ → Tangent 71) (n : ℕ) (hn : n≤70) :
+    (convolutionGrad y b n).eval 1 < 2^32 := by
+  simp only [convolutionGrad,eval_finsetSum,eval_add,eval_mul,eval_C]
+  calc
+    _ ≤ ∑ _i ∈ Finset.Ico 1 n, (70*420+70*420 : ℕ) := by
+      apply Finset.sum_le_sum; intro i _
+      have h := ZMod.val_lt (y (n-i)).fst; have h' := ZMod.val_lt (b i).fst
+      exact Nat.add_le_add (Nat.mul_le_mul (by omega) (gradBound _)) (Nat.mul_le_mul (by omega) (gradBound _))
+    _ < 2^32 := by simp; omega
+
+theorem convGradEval (y b : ℕ → Tangent 71) (n : ℕ) :
+    (convolutionGrad y b n).eval (2^32) =
+      conv (fun i => (y i).fst.val) (fun i => gradWord (b i).snd) n +
+      conv (fun i => gradWord (y i).snd) (fun i => (b i).fst.val) n := by
+  change _ = (∑ i ∈ Finset.Ico 1 n, _ ) + ∑ i ∈ Finset.Ico 1 n, _
+  simp only [convolutionGrad,eval_finsetSum,eval_add,eval_mul,eval_C,gradPoly,polySeq_eval,
+    gradWord,shiftPack_eq,Finset.sum_add_distrib,mul_comm]
+
+theorem convGradCoeff (y b : ℕ → Tangent 71) (n : ℕ) (j : Fin 6) :
+    ((convolutionGrad y b n).coeff j.val : ZMod 71) = (conv y b n).snd j := by
+  change _ = (∑ i ∈ Finset.Ico 1 n, y (n-i)*b i).snd j
+  simp [convolutionGrad,finsetSum_coeff,gradCoeff,TrivSqZeroExt.snd_sum,TrivSqZeroExt.snd_mul,
+    Finset.sum_apply,Finset.sum_add_distrib,mul_comm,add_comm]
+
+def vecJet (u : ZMod 71) (d : Fin 6 → ZMod 71) : Tangent 71 := ⟨u,d⟩
+
+def compactJet (y b : ℕ → Tangent 71) (n : ℕ) : Tangent 71 :=
+  if n≤70 then
+    let u i := (y i).fst.val
+    let v i := (b i).fst.val
+    let w := shiftConv u (fun i => gradWord (b i).snd) n + shiftConv (fun i => gradWord (y i).snd) v n
+    vecJet (shiftConv u v n : ℕ) (fun j => (((w >>> (32*j.val)) % 2^32 : ℕ) : ZMod 71))
+  else conv y b n
+
+theorem compactJet_eq (y b : ℕ → Tangent 71) : compactJet y b = conv y b := by
+  funext n
+  unfold compactJet
+  by_cases h : n≤70
+  · rw [if_pos h]
+    simp only [shiftConv_eq,convWord_eq _ _ _ h]
+    apply TrivSqZeroExt.ext
+    · change ((∑ i ∈ Finset.Ico 1 n, (y (n-i)).fst.val*(b i).fst.val : ℕ) : ZMod 71) =
+        (∑ i ∈ Finset.Ico 1 n, y (n-i)*b i).fst
+      simp [TrivSqZeroExt.fst_sum]
+    · funext j
+      have D := digit_spec (convolutionGrad y b n) (2^32) (convGradBound _ _ _ h) j.val
+      rw [convGradEval] at D
+      change (((_ >>> (32*j.val)) % 2^32 : ℕ) : ZMod 71) = _
+      rw [Nat.shiftRight_eq_div_pow,pow_mul,D,convGradCoeff]
+  · rw [if_neg h]
+
+def jetSeq (r : Reference) (w : ℕ) (n : ℕ) : Tangent 71 :=
+  ⟨(r.seq[n]?.getD 0 : ℤ), fun j => ((((w >>> (42*n)) >>> (7*j.val)) % 128 : ℕ) : ZMod 71)⟩
+
+def sameJet (a b : Tangent 71) :=
+  a.fst == b.fst && (List.finRange 6).all fun j => a.snd j == b.snd j
+
+theorem sameJet_eq {a b : Tangent 71} (h : sameJet a b) : a = b := by
+  simp only [sameJet,Bool.and_eq_true] at h
+  obtain ⟨h₁,h₂⟩ := h
+  exact TrivSqZeroExt.ext (beq_iff_eq.mp h₁) (funext fun j => beq_iff_eq.mp (List.all_eq_true.mp h₂ j (List.mem_finRange _)))
+
+def fastJet (k i : ℕ) : Tangent 71 :=
+  if i ≤ 70 then jet ((sigmaFast (2*k-1) i : ℕ) : ZMod 71) 5
+    ((((sigmaFast (2*k-1+70) i : ℤ)-sigmaFast (2*k-1) i)/71 : ℤ) : ZMod 71) else 0
+
+theorem fastJet_eq (k : ℕ) : fastJet k = refSigma k := by
+  funext i; simp only [fastJet,refSigma,sigmaField,derivativeSigma,sigmaFast_eq]
+
+def jetsValid (k : ℕ) (lam : ℤ) (r : Reference) (w : ℕ) :=
+  let v := refInputs k lam r.pt
+  let y := cached 71 (fastJet k)
+  let b := cached 71 (jetSeq r w)
+  let s := cached 71 (compactJet y b)
+  let checks :=
+    [(b 0,0),(b 1,1),(b 2,v 4),(b 3,v 5),(b 4,v 6),(b 7,v 7),
+     (y 1,1),(v 1*detBlock1 y,1),(v 2*detBlock2 y,1),(v 3*detBlock3 y,1)] ++
+    nonprime.map (fun n => (b n,b (splitPair n).1*b (splitPair n).2)) ++
+    solvedRows.map (fun n => (s n,rhs (v 0) b s n))
+  checks.all fun t => sameJet t.1 t.2
+
+def jetsDet (k : ℕ) (lam : ℤ) (r : Reference) (w : ℕ) :=
+  let y := cached 71 (fastJet k)
+  let b := cached 71 (jetSeq r w)
+  let s := cached 71 (compactJet y b)
+  let f (n) := s n - rhs (lambdaJet lam) b s n
+  detList 71 6 (List.ofFn (fun i => List.ofFn (fun j : Fin 6 => ((f (jacRows i)).snd j).val))) 1
+
+theorem jets_sound (k : ℕ) (lam : ℤ) (r : Reference) (w : ℕ) (h : jetsValid k lam r w)
+    (hd : (jetsDet k lam r w : ZMod 71) ≠ 0) : (jacDet k lam r.pt : ZMod 71) ≠ 0 := by
+  let b := jetSeq r w
+  let y := refSigma k
+  let v := refInputs k lam r.pt
+  have H := List.all_eq_true.mp h
+  simp only [cached_eq,compactJet_eq,fastJet_eq,List.forall_mem_append,List.forall_mem_cons,List.not_mem_nil,
+    false_implies,implies_true,and_true,List.forall_mem_map] at H
+  obtain ⟨⟨⟨h0,h1,h2,h3,h4,h7,hy,hA,hB,hD⟩,hm⟩,hs⟩ := H
+  have hm' (n : ℕ) (hn : n≤70) (hp : 1<(splitPair n).2) : b n = b (splitPair n).1*b (splitPair n).2 :=
+    sameJet_eq (hm n (by simp [nonprime,hp]; omega))
+  have he (n) (hn : n ∈ solvedRows) : equation (v 0) y b n = 0 := by
+    rw [rsub,sub_eq_zero]; exact sameJet_eq (hs n hn)
+  have hv := runElim_candidates (v 0) y b (v 1) (v 2) (v 3) (sameJet_eq h0) (sameJet_eq h1)
+    hm' he (sameJet_eq hy) (sameJet_eq hA) (sameJet_eq hB) (sameJet_eq hD)
+  change Agrees b (runElim (v 0) y (v 1) (v 2) (v 3) (b 2) (b 3) (b 4) (b 7)).bVal 70 at hv
+  change sameJet (b 2) (v 4) = true at h2
+  change sameJet (b 3) (v 5) = true at h3
+  change sameJet (b 4) (v 6) = true at h4
+  change sameJet (b 7) (v 7) = true at h7
+  rw [sameJet_eq h2,sameJet_eq h3,sameJet_eq h4,sameJet_eq h7] at hv
+  have E (i : Fin 6) : listElim (v 0) y (v 1) (v 2) (v 3) (v 4) (v 5) (v 6) (v 7) (jacRows i) =
+      conv y b (jacRows i) - rhs (lambdaJet lam) b (conv y b) (jacRows i) := by
+    have hh := (by decide : ∀ i : Fin 6, jacRows i ≤ 70 ∧ (splitPair (jacRows i)).1 ≤ 70 ∧
+      (splitPair (jacRows i)).2 ≤ 70) i
+    rw [listElim_eq,runElim_freeEq,eqn_agrees _ _ _ b _ 70 hh.1 hh.2.1 hh.2.2 (fun n hn => hv n (Or.inl hn)),rsub]
+    rfl
+  have eq : jacDet k lam r.pt = jetsDet k lam r w := by
+    simp only [jacDet,jetsDet,cached_eq,compactJet_eq,fastJet_eq]
+    change detList 71 6 (List.ofFn (fun i => List.ofFn (fun j : Fin 6 => ((listElim (v 0) y (v 1) (v 2) (v 3) (v 4) (v 5) (v 6) (v 7) (jacRows i)).snd j).val))) 1 = _
+    simp only [E]
+    rfl
+  rwa [eq]
+end XiongPacked
+
+namespace XiongPacked
+
+open XiongBridge XiongElim
+
+def signedConv (y : ℕ → ℕ) (b : ℕ → ℤ) (n : ℕ) : ℤ :=
+  (convWord y (fun i => (b i).toNat) n : ℕ) - (convWord y (fun i => (-(b i)).toNat) n : ℕ)
+
+theorem signedConv_eq (y : ℕ → ℕ) (b : ℕ → ℤ) {n : ℕ} (hn : n ≤ 70) :
+    signedConv y b n = convolution (fun i => (y i : ℤ)) b n := by
+  simp only [signedConv,convWord_eq _ _ _ hn]
+  change ((∑ i ∈ Finset.Ico 1 n, y (n-i)*(b i).toNat : ℕ) : ℤ) -
+    ((∑ i ∈ Finset.Ico 1 n, y (n-i)*(-b i).toNat : ℕ) : ℤ) = _
+  simp only [convolution,Nat.cast_sum,Nat.cast_mul,← Finset.sum_sub_distrib,← mul_sub]
+  apply Finset.sum_congr rfl
+  intro i _
+  congr 1
+  omega
+
+def refCheck (lam : ℤ) (k : ℕ) (v : List ℤ) :=
+  let b := fun i : ℕ => v[i]?.getD 0
+  let s := signedConv (sigmaFast (2*k-1)) b
+  b 0 == 0 && b 1 == 1 && (List.range 71).all fun n =>
+    let (a,t) := splitPair n
+    t ≤ 1 || (b n == b a * b t && s n == b a * s t + b t * s a + lam * s a * s t)
+
+theorem refCheck_sound {lam k v} (h : refCheck lam k v) : RefEq lam k v := by
+  simp only [refCheck,Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.mem_range] at h
+  obtain ⟨⟨h0,h1⟩,hh⟩ := h
+  refine ⟨h0,h1,?_⟩
+  intro n hn
+  specialize hh n n.isLt
+  simp only [show ¬ (splitPair n).2 ≤ 1 by omega,decide_false,Bool.false_or,Bool.and_eq_true,beq_iff_eq] at hh
+  have B := (by decide : ∀ i : Fin 71, (splitPair i).1 ≤ 70 ∧ (splitPair i).2 ≤ 70) n
+  simp only [signedConv_eq _ _ (by omega : n.val ≤ 70),signedConv_eq _ _ B.1,signedConv_eq _ _ B.2,
+    sigmaFast_eq] at hh
+  exact ⟨hh.1,by unfold equation; linarith only [hh.2]⟩
 
 end XiongPacked
 
 namespace XiongBridge
-section
-local instance : Fact case_71_1.p.Prime := ⟨by decide⟩
-def grid_71_1 : Grid := [
-  [227704706082,3346486,0,144925,0,0,0,185862916,0,12586,0,0,4416,0,0,0],
-  [0,0,0,227704706082,3346486,144925,0,0,0,185862916,0,12586,0,0,4416,0],
-  [0,0,0,0,0,0,0,227704706082,3346486,144925,0,0,185862916,0,12586,4416],
-  [35417290446354,941563409,0,1007630100,63,12856,0,112108767236,13059,1260855,0,0,1262659,0,60,11],
-  [27737604358185,439553299,0,909319481,563,12823,0,30253853475,7171,4132929,0,59,2440507,0,62,34],
-  [38483430228275,137625897,0,201604931,10541,529,0,103232583463,2870,274982,0,38,1576252,0,63,8],
-  [7984447832121,214020,0,1158354732,11050,3358,0,673647872,6409,3801898,0,26,1711371,0,29,24],
-  [69454925607450,155263247,0,623912498,8757,1815,0,116384410152,12855,3148057,0,9,596749,0,50,50],
-  [26663627329329,18228224,0,470496533,4876,12836,0,13139579458,10240,3358976,0,28,3686683,0,52,30],
-  [43126052567584,201664826,0,1144858370,7437,15163,0,164034325059,2110474,2497804,0,47,423371777,41,5431,7172],
-  [74926527351846,168374306,0,154482242,14382,3609,0,8843313938,1781801,3161142,0,5,169755435,31,13086,17447],
-  [17756355173676,273957,0,1093545264,11285,17189,0,275264645165,1311004,4079397,0,52,1007943735,25,5683,13622],
-  [24215600435485,1024541491,70,405681470,7,11298,0,211430160907,804100,81182,0,26,605370899,12,17922,11783],
-  [18739950259257,621495835,17728,891296256,10796,11839,0,69108513291,1655315,4210977,12,25,372193560,47,6915,9285],
-  [30838842339644,774520365,16690,70989125,11037,14644,0,39530407469,2363171,2494487,36,68,335548420,33,8003,16647],
-  [5376638369345336,86571886375,15130,288839188521,8992,328238,0,66117381394952,665107,373162265,1,57,877015838,66,580,9270],
-  [0x2f2c462f124001,180524231178,7439,86319896614,7227,3025471,0,60568671632128,396866,537607180,39,66,758138166,59,4927,12353],
-  [0x2801260b2c2936,4633067523,15638,296924099637,4526595,3097382,0,3488034392865,213256,994444830,60,3080,756224575,67,13360,5130],
-  [0x3c04012f3f193e,287798788657,6914,129875121961,4466706,1382437,54,64927793419314,2102585,254415665,26,4665,322775316,64,12855,17181]]
-
-def table_71_1 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1752340414,
-  71,
-  1,
-  0x383af559ab42e63891b8,
-  0x51a5f9cdd81738efe097,
-  618590858945674,
-  0x25b6b27d47f99af2820f,
-  1,
-  0xc4a8ac810f9bcd9a1d6e,
-  71,
-  1752340414,
-  0x988790835c088d2f7658e225e682f1c6,
-  0xf3db0034510c8375b1f2a184f1843535,
-  0x950753934aa3f6214a17d815d1f9f,
-  0x10c5d93b93f93d8fa65344140daa42631,
-  1752340414,
-  1,
-  0x40da444add3abd1a4f6e3cca4b30b,
-  0x1ba259c4ea7740697a8f6c3b2f44b2193,
-  0x383af559ab42e63891b8,
-  0x11bb80d63ad4ebd267cfa6a93b1834e918ce35f,
-  0x16acbf7b50c744b049ec6fea4278ca,
-  0x76fa08a931e736809c961c8d19679b5626a3d7,
-  1,
-  0xcb106d4acd60c71cc10f658457553afc7b840686,
-  618590858945674,
-  0x18cd8a304d6f44516788c5ec72ee984d7adffbdf875d002400,
-  0x1b6d7cc8ecadc4afd7e143ed8cb792320f27029032478fa04c,
-  0x25b6b27d47f99af2820f,
-  0x22f3d745187bd32f945f21fa7d3e747b612f5f4644745,
-  1752340414,
-  0x51a5f9cdd81738efe097,
-  0x1aaed53511593eec1232a4ba368c564e44b05bb0ebe18857b6935,
-  0x267a68f1c8fe482739d0cd4c245d3e94eb988a029bf03,
-  0xc4a8ac810f9bcd9a1d6e,
-  0xb709402aeefd5344a6a9dddf191bc272e15c57e2f24459e7a0fa,
-  0x11661e9a67f18d06084f791cb1df819abd1619adaa8b129802ff3,
-  71,
-  0x19589eff9c7c17f3bc15064ffe6878977b5b56c52ffbaa75ef20f,
-  0x25b6b27d47f99af2820f,
-  0x13a5c563f5b040bcddc6fb4d22f0907c08933a86db005a83a61f,
-  0x3f626cb6724111b16b05ee207c9eea6c83f7d83292ecd,
-  0x1b077a9bb2e874ea996a301271cd792a9fae383b22411c4a342bd,
-  0x988790835c088d2f7658e225e682f1c6,
-  0x61d0a6bb6c640eb994c6332a34af2868252c47bf29202fbe7e597251dd0c,
-  0x3105ff7aeb5d74a4aa4ab002ae49ef6c0b89bddb84d25b26b9fe15,
-  0xf3db0034510c8375b1f2a184f1843535,
-  0xc4a8ac810f9bcd9a1d6e,
-  0x29767ec99ae1fd394fb6af8dec39e4dbe367bda992c48e0927a186cb5126,
-  0x1333e14e4190d37b80226e44c089aaf5e0b3dd14731c65fa59ae6f,
-  0x13b5ebe1d641cc5afd127125e25f5d034b36f2fdfe7f30ad3ce90,
-  0x383af559ab42e63891b8,
-  0x10c5d93b93f93d8fa65344140daa42631,
-  0x9d5e4bb78f22b0adc504f3dc90acbdfe39e0ca91ac45ec22d3da6a7b8,
-  0x427acee2b05c8df9b6b88fd0c1d6b94ac2860e390fb4b3420cebadbfb360ae854,
-  1752340414,
-  0x23699f08c552a92d70e6ac513657f51ec9d828fcbf153a278e7188f887ebd659e,
-  0x13402f55d1438f9b0e229e37fcdcfbc98148c43a31ddab1091c3b09ecda21b5d966,
-  0x51a5f9cdd81738efe097,
-  0x31ff961aa5318f47d5bff9a510a133c0ce307f5a634dbc290e2dc6b7057598a499ba190178,
-  0x1605ac007efb7b47ee7c21fec50bea4133c00dae5d9067e76b362,
-  0x40da444add3abd1a4f6e3cca4b30b,
-  0x832651a5e0893dc07f85bf51d173f080ccc7d48d0af21a44ca1317f022618688fe3886909823e5,
-  0xf3db0034510c8375b1f2a184f1843535,
-  0x1ba259c4ea7740697a8f6c3b2f44b2193,
-  618590858945674]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_1 : XiongPacked.checks case_71_1 table_71_1 grid_71_1 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_1 (x : ℕ) : caseMatrix case_71_1 x = Grid.eval 71 grid_71_1 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_1 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_1_1 : caseMinor case_71_1 case_71_1.m1 = XiongDet.ofListMod 71 case_71_1.d1 := by
-  apply Grid.minor _ _ matrix_71_1 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_1_2 : caseMinor case_71_1 case_71_1.m2 = XiongDet.ofListMod 71 case_71_1.d2 := by
-  apply Grid.minor _ _ matrix_71_1 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
 end XiongBridge
 
 namespace XiongBridge
 section
-local instance : Fact case_71_2.p.Prime := ⟨by decide⟩
-def grid_71_2 : Grid := [
-  [146451344685,2959368,0,2886449,0,13,0,840577338,52,14113,0,0,15114,0,0,0],
-  [0,0,0,146451344685,2959368,2886449,13,0,0,840577338,52,14113,0,0,15114,0],
-  [0,0,0,0,0,0,0,146451344685,2959368,2886449,0,13,840577338,52,14113,15114],
-  [27621774656292,1024005915,0,907161362,44,14887,0,223373575434,2846,2825021,0,0,2179606,0,6,28],
-  [71666580528958,906901050,0,692395039,11525,17205,0,258036090157,7956,2966551,0,55,4202782,0,37,55],
-  [0x91c0d040633,990906172,0,67187256,12354,2838,0,146569109285,7682,993327,0,35,1059852,0,13,36],
-  [8976486043441,104073536,0,154741544,10522,15363,0,232600442903,3335,2949376,0,58,2504724,0,61,27],
-  [51901527827227,205131798,0,423764539,10761,9011,0,159736529985,17970,920123,0,4,2042921,0,2,45],
-  [24482404182798,874780432,0,137758022,10784,9230,0,181313090584,10775,3621639,0,4,2561294,0,32,14],
-  [62895954920206,504168716,0,775557393,15367,11782,0,253457015584,3604773,2964798,0,36,1158688311,40,3093,6692],
-  [6614771636492,892863810,0,221713408,7200,13380,0,30133593860,3741445,3154970,0,47,270867472,63,11788,1329],
-  [3453490832675,923805498,0,104861477,16940,9482,0,219079655730,663332,332576,0,66,321988915,45,7232,9525],
-  [39878923783462,772413191,70,1175589683,3386,8497,0,52599990036,2504457,4134688,0,35,977540124,54,1812,6952],
-  [0xc2644200e0a,189154840,6723,738669846,3858,17935,0,104138539050,1966352,67895,16,9,170985784,45,2883,3085],
-  [49723526947640,756224293,5411,1043606786,3347,12858,0,77814761786,1512725,472128,2,39,1144260659,8,4634,10046],
-  [0xd3b0d410a0f12,164034721086,3083,276005074748,1083,4276541,0,64055293523010,1902354,119676741,62,40,488711486,69,15130,10496],
-  [4559796054279228,60535607305,9269,198072671779,8484,597772,0,60521242888466,1709088,421539617,44,28,707541052,6,538,8750],
-  [619309088840741,236328387356,8514,189905642002,1712926,1328158,0,75970120386868,988935,554110476,64,4142,658193717,34,1091,11314],
-  [0x453e33381a2d1f,168681943585,23,219195713573,3294765,603189,44,73929475427121,606506,808785191,34,17711,1160651074,54,3114,16417]]
+private theorem prime71 : Fact (Nat.Prime 71) := ⟨by decide⟩
+private theorem prime211 : Fact (Nat.Prime 211) := ⟨by norm_num⟩
+local instance : Fact case_71_1.p.Prime := prime71
+open XiongPacked
+def monomialRows (p : ℕ) := List.ofFn (fun i : Fin 16 =>
+  QuickDet.packRow (List.ofFn (fun j : Fin 16 => monNat i j % p)))
+theorem monomialRows_eq (p : ℕ) [Fact p.Prime] :
+    monomialRows p = (squareRows (sampleColumns (ZMod p))).map QuickDet.packRow := by
+  simp only [monomialRows,squareRows,List.map_ofFn,Function.comp_def,← numCol,ZMod.val_natCast]
 
-def table_71_2 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1140311947,
-  71,
-  1,
-  0x270590413b72745ac419,
-  0x98d05b4e1abfb25c6514,
-  400297149721537,
-  0xb963c8b55b2da20b72a6,
-  1,
-  0xb8c77156b70adbc13d48,
-  71,
-  1140311947,
-  0x1dfde4caea63ceeab1ba90d4a7b7950bb,
-  0x13d39ceb62627fe91313430da34a4f2d7,
-  0x1169f90a65878b8eb04eceda34c2d2,
-  0x111233e1262d9db89091a5943e2bde4f5,
-  1140311947,
-  1,
-  0x157574ab5c0f262fc2f956b8a6f882,
-  0x9fd8046a54981aab1fa1893e55f59f55,
-  0x270590413b72745ac419,
-  0x21302a64dec4e71c4fd639d02758c018f198c74,
-  0x1575357994bad7e49c1bd5b74fccc2,
-  0x2782279dfb76959547a12d57102facf252a9a57,
-  1,
-  0x22804276cb293874536f16a5c9147d303af3f83e,
-  400297149721537,
-  0xcabcfe0073d1abf90cc0fe0e418526e388d018bcec099fd5c,
-  0x8f8f25f48679b6ee4b62a03c48e70bd002d83751dc26fcb66,
-  0xb963c8b55b2da20b72a6,
-  0x2d7b4665adc0abc8183a5aad6bb30dd87d67e1c1e11c9,
-  1140311947,
-  0x98d05b4e1abfb25c6514,
-  0x1bb3cfa9ee81a4c025e47508d8aa7179b425f0c6c5fd14b3f5410,
-  0x27278ad88c458944ddd3ea60e05e0b912bc9ee9a772c7,
-  0xb8c77156b70adbc13d48,
-  0x1c1a1ba13fd7dab427e075a2dd588748f24f80f52b1d2e268b6c5,
-  0x1834b5796494a50915908f55149edddf4b4291a3f7667600a36ec,
-  71,
-  0x142a895cd1717dc00c270e9e77ec1bc68b897898c9d4ea7755dff,
-  0xb963c8b55b2da20b72a6,
-  0x163d9273a528e9e956a259926920377411e5ae1b6fb66d6e05823,
-  0x16e8f0b00ba14c5d9c9167beba7b297f5ec7c517d091f,
-  0x136fba3c545c08b1cfbcb9faa589a6edd3eda03f399e09e20084d,
-  0x1dfde4caea63ceeab1ba90d4a7b7950bb,
-  0x7e1bf3c524676780b71e370000ca021e29a0836f8919c68f056441de4c95,
-  0x5ba76cdc0101504608db526748ecd917fa99df735dd5807b410da8,
-  0x13d39ceb62627fe91313430da34a4f2d7,
-  0xb8c77156b70adbc13d48,
-  0x8b8c239f55ffce5d4b424df9635bcab7e7c9a668de23ac97e4e1d77233d,
-  0x6ecff17cac6b7ea2f99c1454479595817006dcf9b3f4ad0711bbc9,
-  0x1ce31fe4ef3094b30d3f433e5ff1a948dc3d9438641571ea94c22,
-  0x270590413b72745ac419,
-  0x111233e1262d9db89091a5943e2bde4f5,
-  0x1a3c2e69ebf9cdeaf82f113778c0d83149e7a7c79c7840f427eb8f0da,
-  0x259ab5bcec10d28e626f35e81b8863092f5657147bdd940b0a197911b1e78061f,
-  1140311947,
-  0x2d729cfd8f23ce22d49ba96afb5f982afdcc232b23e1d99a20604f1bc6dfaaf43,
-  0x9c766e542b63455b057261907b0dcdb9913b5a3157cf95818f6711312922bdcd92,
-  0x98d05b4e1abfb25c6514,
-  0x598355951d9d73c2207b09bcc30d3e413862de5629ba22cd3a7aa562cdcfb4ddf11a93e65e,
-  0x1d2844ce9b25fa1c66eea49cf41432b08b7dd33bd0467891213b6,
-  0x157574ab5c0f262fc2f956b8a6f882,
-  0x23ad7f5af53484d15ab8e3b9cbf81293a13f965efe84902890cd91db17f1e4785a6c6c5ea345e31,
-  0x13d39ceb62627fe91313430da34a4f2d7,
-  0x9fd8046a54981aab1fa1893e55f59f55,
-  400297149721537]
+private def sampleNumber (p : ℕ) [Fact p.Prime] :=
+  QuickDet.stream p 16 (monomialRows p) 1
 
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_2 : XiongPacked.checks case_71_2 table_71_2 grid_71_2 := by decide +kernel
+private theorem sampleNumber_eq {p : ℕ} [Fact p.Prime] (hp : p < 512) : sampleNumber p = sampleNorm p := by
+  let M := sampleColumns (ZMod p)
+  unfold sampleNumber sampleNorm
+  rw [monomialRows_eq]
+  rw [QuickDet.stream_eq _ _ _ _ (by simp [squareRows])]
+  rw [← QuickDet.det_eq]
+  apply QuickDet.packed_eq hp (Fact.out : p.Prime).pos _ 512 _ _ _ (by decide)
+  intro i hi
+  simp only [QuickDet.rowAt,squareRows,List.map_ofFn,List.getElem?_ofFn,dif_pos hi,Option.getD_some,Function.comp_apply]
+  let r := List.ofFn fun j : Fin 16 => (M ⟨i,hi⟩ j).val
+  have H := QuickDet.packRel hp r (by
+    intro a ha; obtain ⟨j,rfl⟩ := List.mem_ofFn.mp ha; exact ZMod.val_lt _)
+  simpa only [r,M,List.length_ofFn] using H
 
 set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_2 (x : ℕ) : caseMatrix case_71_2 x = Grid.eval 71 grid_71_2 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_2 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_2_1 : caseMinor case_71_2 case_71_2.m1 = XiongDet.ofListMod 71 case_71_2.d1 := by
-  apply Grid.minor _ _ matrix_71_2 _ _ (by decide) (by decide) (by decide)
+private theorem sample71 : (@sampleNorm 71 ⟨by decide⟩ : ZMod 71) ≠ 0 := by
+  rw [← @sampleNumber_eq 71 ⟨by decide⟩ (by decide)]
   decide +kernel
-set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 8192 in
-theorem minor_71_2_2 : caseMinor case_71_2 case_71_2.m2 = XiongDet.ofListMod 71 case_71_2.d2 := by
-  apply Grid.minor _ _ matrix_71_2 _ _ (by decide) (by decide) (by decide)
+private theorem sample211 : (@sampleNorm 211 ⟨by decide⟩ : ZMod 211) ≠ 0 := by
+  rw [← @sampleNumber_eq 211 ⟨by decide⟩ (by decide)]
   decide +kernel
+
+structure CertifiedMatrix (c : CaseData) [Fact c.p.Prime] where
+  member : c ∈ allCases
+  large : 25 < c.p
+  normal : (sampleNorm c.p : ZMod c.p) ≠ 0
+  grid : Grid
+  table : CellTable
+  checked : XiongPacked.check4 c table grid
+  first : Grid.detOK c grid c.m1 c.d1
+  second : Grid.detOK c grid c.m2 c.d2
+
+private def checkedMatrix (c : CaseData) [Fact c.p.Prime] (g : Grid) (ds : ℕ)
+    (member : c ∈ allCases) (lo : 25<c.p) (hi : c.p≤256) (normal : (sampleNorm c.p : ZMod c.p) ≠ 0)
+    (checked : XiongPacked.oneCheck c (decodeTable c.p ds) g)
+    (first : Grid.detOK c g c.m1 c.d1) (second : Grid.detOK c g c.m2 c.d2) : CertifiedMatrix c :=
+  ⟨member,lo,normal,g,decodeTable c.p ds,XiongPacked.oneSound _ _ _ hi (by omega) checked,first,second⟩
+
+variable {c : CaseData} [Fact c.p.Prime]
+
+theorem CertifiedMatrix.matrix (M : CertifiedMatrix c) (x : ℕ) :
+    caseMatrix c x = Grid.eval c.p M.grid x :=
+  XiongPacked.packedMatrix c M.member M.table M.grid M.checked M.normal x
+
+theorem CertifiedMatrix.firstMinor (M : CertifiedMatrix c) :
+    caseMinor c c.m1 = XiongDet.ofListMod c.p c.d1 := by
+  obtain ⟨_,_,_,_,_,_,h₁,_,hp⟩ := caseFacts M.member
+  obtain ⟨_,_,_,_,_,hd,_,_⟩ := allCases_arith M.member
+  have H := M.large
+  exact Grid.minor c _ M.matrix _ _ (by omega) hp (by omega) M.first
+
+theorem CertifiedMatrix.secondMinor (M : CertifiedMatrix c) :
+    caseMinor c c.m2 = XiongDet.ofListMod c.p c.d2 := by
+  obtain ⟨_,_,_,_,_,_,_,h₂,hp⟩ := caseFacts M.member
+  obtain ⟨_,_,_,_,_,_,hd,_⟩ := allCases_arith M.member
+  have H := M.large
+  apply Grid.minor c _ M.matrix _ _ _ hp _ M.second
+  · split at h₂ <;> omega
+  · split at h₂ <;> rename_i hh <;> simp [hh] at hd <;> omega
+
+def expandGrid (ds : ℕ) : Grid := fun i j =>
+  let t := bitField 0xada8fad290ace88abea0ab690ab288aa2a0a9698a7eb0a7a88a6e98a6298a4f27a4710a33a7a17b8a100fa0810a04089f49f9ec909e8889d8a09cd179b5af000009a99899d9898a279821096ea7952b894b0f9431093f0892f2092b0892787917a090b988f3b0000008e7988df908cba88c3908afa8893b888b908839087f8886fa086b88868078582084c188343000000828188201080c28804107f0a77d4b87cd0f7c5107c1087b1207ad877a98879d987921777ea7000007769076e9075ea07570f7479f7302f728107201071c0870c2070808704086f8186ec186d828000006d0106c8106b8206b0106a020688af680906790f675086652066108000006551864918635280000062d10625106152061108601205e9305e1105d98f5d5885c5a05c207000005b6185aa18596280000058e105861057620000005669f54eb05469053e9053b0752b20527870000051b9850f984fc27000004f48f4ec904dca0000004cca04b4b04ac904a4904a088490a048d07000004811847518461280000045910451104419f000004321f41a304168741288000004069840288000003f6983ee903daa8000003d30f3cb103bb20000003ab203933038f8738b880000037f9837b880000036f9836790353a80000034b9034390333a000000323a030bb03078830388000002f7982f388000002e7982df902cc27000002c4102bc102ac200000029c20284302800827c08000002709726c8800000260982590f245280000023d10235102259f00000215a01fdb01f9881f588000001ea171e608000001da971d30f1bfa7000001b7901af9019fa00000018fa0177b01738816f88000001639800000000001579814f9013ba8000001339012f8811fa00000010fa00f7b00ef900e7900e4070d4200d008000000c4970b8980a527000000000000000000000000000000000000000009d1000000000000951009187081a0000000000007d880721706618052a700000000000000000000000000000004a9000000000000429003f0702f200000002b080000001f97000000139800027 (20*(16*i.val+j.val)) 20
+  bitField ds (t/128) (t%128)
+
+def grid_71_1 : Grid := expandGrid 0x863a646e80267a52282472341e542662402a72761a5c2028646c2a304a88502478f4a45ca46c0a1811281189e0200979f8c9f140a3430435a26247e181078768c0c3c0d04201960f86859097a193228901c5220e34353d1602284e000650024c1658526cc1044cfcecb4c114d909390059e060307211b8b1f141d8017151f8e1d8a0c888c130e8795040a950517962317892000921b0122211a23198f1c81163e01190a26133c222708120805022e232043402840293b1a28502c4e4e26340c582e5e71041c7d0c845000401221213080ba40f231268644c5a7268563a08766a8b04c97151f169c0c3a3e313c24451b032f162f3918190c4041211942131017303a0b2e3f2a2c35201a004540250b461b2216782818725c0f1808309054e84c6804f478311410c4e8e0e82cb088001c60b8d4f918f4450ccc5818890c4474d4d8b198c9e0a001bb43e3f2514011c40170d282d43252c15412e2d3000085c4a204c727c3a58884e663c7c28790cac2981e1b0d9814820f1a43121c32705c126a6c8414126044884a6218184c38082a6e5232784802bc98743080d02898c4d4a90cecec743621e93810c05293a2739110b3a203c68708236386682005000061e5c2484c8904c30702cd45404589000610070243cc5919048d868498048c991b8d8c869514038b911a9298131904a090879f959e15990d0c0e8d0e858d1d01950c848028270d000d1e2b2a450b172c000344040743062d4039083f301a784c08644c2cd8602490dc9c0844a4b46021fa1841a009491800f982099911f253d3b3b7e2082700c385a29591990b81199b198e9c8d1986898c9d15070014859e09a221899e9b99818d0d1a0402191c1f9e079b8a1c0f8f08901b1d820b0908a01895000b140b0400046c3a66206cd4110850884500c4a80058a05820002361d3310366a0884284422806254002c502c100011b0e99881b3504421422
+
+private def digits_71_1 : ℕ := 0x11004400055c000dd03b22883016211594362c12f4eecb3834a0f29740dc2a4a7c0045004a8e2039c2b803a10b62506953ed630540be3341229aae3aa92b709010045c75dc35480336204a1af02c921d001d5140875f8d8cd45007801482160048a00f5700760e22100b5e8e524080078ddd3b1ce17ac88d463a76518b686700af564dc922c4ca1830bc6041af23160ca9b0d46d5d016cb1f213319fb352d0639210a1252100bbe68710af84241bb2d18e974649ea470ec31160087187e0140042c1c802cec900200003c20ddbbb0014a802c02187620001414a9380268ceb80eec020146223776a1b996ec968906a8e862c3901b7e982c48905a85829cf445a2cf8b8c50f8f5f122015701e185a5468d625940a74f8f188c0112474e0e0582cdf2510cd8921cc5fc1542c39928fdb1e78016801a8000006f401c8a01c3604a403f011000f48bc0251e440198c55ba30085787626500166c491d06c9d1b48340ad191480c8209e9d89160378c7d32906762a74221f0e3c1149a1ca92ac527822d425563d54f10bb6f10c946a2403c00a4dc40029b007af80171cc5b8018006876801dc064016c3268508018f04ad267cd9e00c480f7e89c9184e4db81ccd68d6ad939550811b61c15b124a81ab854384060d0ce042654eba3ca5d0370a929f00114012a3880e70ae00e845c023004a33700b47000d100120e19d005e012057c01eaa200008d78b4d003c55d0a70a96bd1654f1d5e38a314f091a84ec9a090a5caa15249887841c2aa023061312807856e15c2a5c50e815435c2f70259bc705138960687bf6a89439782892b0ce158e146dda126c403926d079682f9ba000ec8804400301621002b0050d8b00097a700ecb3834a00024ea0c8f4ad09266a509345438fad48d4a365eb06067cc8bb00ec160b5a29e29042c48a7ab9d838885a37627d8906d1590444a19b8610e1072ac4d958a052ba0a68b366a2098f0201210564c7a270322b285182027ab199724cd71b38b97817cfd4ab5e988a32ee912b788cf443418ac10ac8f9b6e243150ca00b18ac62316e54e9d8849c2a1c2030686702132a75d215e003b1006402002cd8802400e836401d1b48006815a322806ea0c41469619e8659fae6485e158a99abf08e03b64ed82b75e80d9b8b04ba324f523876188b00438c4488055c03ca403a0601c005494f800010028025400e203803857007420029e29042c48a7ab9d8388863151070d0546cd1be4265aa56ee051418ec0421635a1d1cb4f354a6dfa842c1c9676488007841bb77614a96861d8802829527268ceb80eee20088000ab8001e2d1a800037a722b86c094bf883d22f4a3c8998c55ba30225e2937105367af8b8e62dc60d0ed1dc064b61934285c0054007080c0034300702002654eba005d1928cdd68e0d109070ce97a40af9eaa20046bc5a6880c8209e9d89160378c7d33740ec8a20c058845650d8b04bd3bb2ce0d281401e005208580122803d5c01d83888400189100ab8085787626500166c491d06c9d1b48340ad1914b80460093d4801c3b0018880600871800794ba06e15253e0022802547101ce15c01d08989403c2b70ae152e28740aa1ae17b812cde4488055c00201c2a1c2030686702132a75d0114f1482162453d5cec1c4431004400055c0005d1927a91c3b0c458021c6080c8209e9d89160378c7d301020224402ae0010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_1 : @CertifiedMatrix case_71_1 prime71 :=
+  @checkedMatrix case_71_1 prime71 grid_71_1 digits_71_1 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
 end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_3.p.Prime := ⟨by decide⟩
-def grid_71_3 : Grid := [
-  [69192976398,3407931,0,1709850,0,59,0,204670254,49,7195,0,0,13080,0,0,0],
-  [0,0,0,69192976398,3407931,1709850,59,0,0,204670254,49,7195,0,0,13080,0],
-  [0,0,0,0,0,0,0,69192976398,3407931,1709850,0,59,204670254,49,7195,13080],
-  [1121020756794,352989210,0,171840034,30,4384,0,231996802100,17966,3615550,0,0,3934510,0,20,45],
-  [24228064204059,1094861080,0,639113022,1590,5916,0,65063498526,14642,1311502,0,36,2890253,0,28,44],
-  [19916670700063,3682586,0,1091189002,9542,9523,0,942162988,3612,923410,0,9,4071438,0,15,14],
-  [22067693159738,1157636375,0,1092239632,16440,12825,0,21844401976,6416,2693408,0,29,2631694,0,32,24],
-  [61744889470212,991699761,0,1124675379,4910,7684,0,129118247734,13375,3810573,0,43,1780778,0,12,47],
-  [41872006582561,692206340,0,286661632,9521,8722,0,17719505960,13613,3097924,0,9,2630452,0,65,2],
-  [51866479955221,790116652,0,185015820,4374,3615,0,296657371182,4076824,4335132,0,49,974011914,33,4353,15903],
-  [0xa0f332e4640,353778749,0,319295534,16677,15684,0,134171334209,3751227,466751,0,37,589773626,41,14865,14603],
-  [23115668599808,1040923969,0,17374985,16405,7225,0,168076323619,2041618,4393520,0,7,489695273,40,11319,7967],
-  [0xf2d41332735,792210481,70,403453735,9743,3100,0,91186468392,1125638,3935046,0,56,1074858514,14,7948,4369],
-  [48667149998342,1027280671,16669,1144787224,7737,13863,0,47380833307,1903395,1187398,35,11,607789066,23,3396,3589],
-  [62844719335448,537201214,3874,923346234,17675,6961,0,90414398783,1969452,1443364,19,29,1043275777,38,12800,8251],
-  [0x38163d33460b0c,65299482667,10537,283535148614,11310,2695445,0,75875951586838,1917459,318911543,33,63,473697342,9,13851,4896],
-  [0x3a161307034226,56591452441,13317,185138353730,12559,2951430,0,3389085057550,1444874,118892562,28,22,1178607116,32,15908,4908],
-  [6269631076910387,210925848880,12326,253910847794,4273935,4136997,0,60641770088711,4138037,419772478,4,8964,302654006,17,10266,17968],
-  [0x43393832062014,227938277950,825,154739947296,2625314,277765,21,49581994356793,1327922,87822099,21,6976,152109611,51,8220,16388]]
-
-def table_71_3 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1055487045,
-  71,
-  1,
-  0xe39743a1c39c4224ca2f,
-  0xc523ee4337f250a83d33,
-  372968487742295,
-  0xdbca2f8b24379f19e64d,
-  1,
-  0x5b98946662f053dc134f,
-  71,
-  1055487045,
-  0x113f9a20a270dce5b94e5d40702e62911,
-  0x46ed32cb2e7b2ecd395bb9370423b2f8,
-  0x16acf41a27485862447aadaf20820d,
-  0xb34c8174658a27efb2f696550b94c25a,
-  1055487045,
-  1,
-  0x1981b83f622e593d6add4363443feb,
-  0x1eb4038efb5086ee0af47e5d99d62f89b,
-  0xe39743a1c39c4224ca2f,
-  0x2ad0a660943a18e6b15da63753681db2878de71,
-  0xa872cbd2a6028121676ac07e4c5bd,
-  0x2efabed3dc903bb26d3c9afd52ed5639e0f3e33,
-  1,
-  0xc1a54537f89fb88bc691ade5ed0d489a6fecd9d4,
-  372968487742295,
-  0x10a988f83f828f16874989cf7bf98527fbc62ddc9e8daf6fab,
-  0x1617f00def9ba4396840f9c833b4bdd5265328925aba103bcb,
-  0xdbca2f8b24379f19e64d,
-  0xa28b60b188e6ec95f7674387e2c5759dcf93943eae42,
-  1055487045,
-  0xc523ee4337f250a83d33,
-  0x152a4b0926680a6729715a3460b9ccaf90bd916276159b53fdfc5,
-  0x19b1fa08d6b01664e70215de82689a732e945c7c0e694,
-  0x5b98946662f053dc134f,
-  0x1240380d46b166af1d941b0235fdd65836e606513556fbf1cb1c0,
-  0x10380861c8cfc6460128d83e9ad35156da29b53c3ae4dd75f25cc,
-  71,
-  0x4d83d4651b441b81e6bbbcbab20cdafce5d736e0e50f528c03cb,
-  0xdbca2f8b24379f19e64d,
-  0xb87e34d038160e8334fea24d5252c67a97199d2b150c7befbce6,
-  0x466f9b27adbc45917a0b30659062e7a56c936159d7219,
-  0x15e461ef5a4b0257ef3d9af12e87398588afd5c7deea7b38cc931,
-  0x113f9a20a270dce5b94e5d40702e62911,
-  0x1b656d22232e62cc24efc7cc78647948c8eca1156812cf9874c535342ed7,
-  0x7758ebe109beba93d726945e55626ad67510b9ffe66858cb156189,
-  0x46ed32cb2e7b2ecd395bb9370423b2f8,
-  0x5b98946662f053dc134f,
-  0x1af105232b7084873efd555f61b5df2668d450f24c642a84ce9859aaeaaf,
-  0x841e0f45693a8f6ba8570441cc2bb05a4ead95617e4d872b21bc3f,
-  0xd3979f6a572f5cefeac8ae71ae29afe889bd3466e56c55b8b79d,
-  0xe39743a1c39c4224ca2f,
-  0xb34c8174658a27efb2f696550b94c25a,
-  0x958203347382c7540e40ee4f2dd7710091878f342c0bc18f18f40e7e0,
-  0x40f69ef467a001a619fdbd872b8f811d9bfbea95c26d99a7f4d36d59b27140352,
-  1055487045,
-  0x23f21b9c393685bb80bae8ec2fc263f84ecc88fb8812dfac05936eff851b7828c,
-  0xcd5d18f0c7acf0c3c1d90bcb0d191d3e05cafcb5387bac07a575f08e558b089a6d,
-  0xc523ee4337f250a83d33,
-  0x855a70a6c0c499a8342fcb8588a5ab8d1c809bc1ea759436b39d3dcb43a33d0918e77d23f8,
-  0xa67d31c840805e168b30a008f3991041c59b774617da6559f56,
-  0x1981b83f622e593d6add4363443feb,
-  0x2ef3c993d7aa8a40e6c731691da65451b5253bbd72f1ee748072dde58763e3baaf806998922dd8d,
-  0x46ed32cb2e7b2ecd395bb9370423b2f8,
-  0x1eb4038efb5086ee0af47e5d99d62f89b,
-  372968487742295]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_3 : XiongPacked.checks case_71_3 table_71_3 grid_71_3 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_3 (x : ℕ) : caseMatrix case_71_3 x = Grid.eval 71 grid_71_3 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_3 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_3_1 : caseMinor case_71_3 case_71_3.m1 = XiongDet.ofListMod 71 case_71_3.d1 := by
-  apply Grid.minor _ _ matrix_71_3 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_3_2 : caseMinor case_71_3 case_71_3.m2 = XiongDet.ofListMod 71 case_71_3.d2 := by
-  apply Grid.minor _ _ matrix_71_3 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_4.p.Prime := ⟨by decide⟩
-def grid_71_4 : Grid := [
-  [86621034789,2171965,0,1258789,0,39,0,1142958105,15,17217,0,0,9733,0,0,0],
-  [0,0,0,86621034789,2171965,1258789,39,0,0,1142958105,15,17217,0,0,9733,0],
-  [0,0,0,0,0,0,0,86621034789,2171965,1258789,0,39,1142958105,15,17217,9733],
-  [25440252074008,974325031,0,939528502,65,7741,0,116689407251,2873,2370849,0,0,729122,0,33,49],
-  [39695148855108,86378816,0,486614809,10247,545,0,26058298182,1579,3674121,0,64,1850948,0,38,27],
-  [60620024457750,1109789997,0,18627398,17449,2352,0,280012403249,15382,2035226,0,52,4009256,0,61,34],
-  [29811622544415,169084939,0,318772488,574,277,0,52095555630,1566,4013347,0,60,663357,0,3,54],
-  [44097088063268,370295556,0,874909711,17160,6210,0,297175756072,280,132609,0,22,3943452,0,1,8],
-  [40974864156727,843121195,0,1092626482,10004,8993,0,258640260919,3331,4591147,0,34,134695,0,63,57],
-  [0xa371e0d0042,893337099,0,707669509,15664,10260,0,258353399064,3285539,3358986,0,8,1009128508,42,2313,285],
-  [0xb09220f2218,187629830,0,1077742861,10033,4367,0,236897714458,2830090,1119510,0,12,155528984,52,3116,6468],
-  [3501357466371,673386805,0,956370688,14896,6463,0,47900864258,1123622,2891521,0,30,1059529746,12,3334,8492],
-  [72851239273012,742799651,70,370025734,3636,315,0,296741254933,1058352,855342,0,24,87820060,18,13825,1593],
-  [35245577079090,34933529,7947,876753165,10790,13616,0,258186222630,2893613,4134445,7,13,187842595,12,15874,17938],
-  [74836101175566,1010316339,5958,84082986,12300,7456,0,146335139372,1706523,1052224,51,37,589643834,48,5939,10811],
-  [0x24053406260317,292982042420,13625,65502587651,16188,2892609,0,42971870148676,604960,874196760,28,64,184565313,6,7218,6975],
-  [0x73143373c4524,125631798539,13589,292061850687,17152,3154736,0,54035203035458,345157,305609498,28,61,405473292,41,13629,2320],
-  [5119404037583932,146182254357,7976,150629651242,2035781,2620,0,60610581236525,602436,826213128,7,1793,53089814,20,11027,1329],
-  [7619650629146903,292260228118,7696,21730366743,3358780,2834451,39,43131171123256,4595004,470745098,63,10008,455616256,10,7716,17920]]
-
-def table_71_4 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  360421471,
-  71,
-  1,
-  0xc2f3d43719d3be7620e9,
-  0x3f89861db3dab1ca03a5,
-  0x73d42dbc1087,
-  0xf1f18dc0096f719be205,
-  1,
-  0xb9171d963b510a5a3a4e,
-  71,
-  360421471,
-  0x16a306c6fd5e4ed89a569dc3488033df7,
-  0x10df10f339c69d122a318c4e1fe44cbe,
-  0x749f20e3a6fcad9d93bf04a5866df,
-  0x185a0dcd21594ac9b02cf2ad24ccb4eff,
-  360421471,
-  1,
-  0x1bf01e968100b80935384459e1beef,
-  0x14361347566c7c8e47ac7e0f6d4a5fccd,
-  0xc2f3d43719d3be7620e9,
-  0xdcc942c6446a0fda8d97ecd2f1d10536e1624d,
-  0x15755514bee1013bf94df196784aae,
-  0x33ca6f5a2b9b02c43a991a55ed2a2e3e9fec2a7,
-  1,
-  0x863a9fc37f05edba886a0e4d710779abbe25cf75,
-  0x73d42dbc1087,
-  0x148290e48b674aa21dfa0ad25a179bc642881e53517d82a8ab,
-  0x1a30d49f0cbca1a8b220b86cf4960b87df67a0c5f483f159f1,
-  0xf1f18dc0096f719be205,
-  0x26a3dbfed19c8de85721d20b502cf2e7e5cfdacde9aa,
-  360421471,
-  0x3f89861db3dab1ca03a5,
-  0x155d42a99db3e2400c00ec44877d06b721f035d1784fc25da7b32,
-  0x37dda33b0494d651e69bf656525d9cdbf92d0de1dc851,
-  0xb9171d963b510a5a3a4e,
-  0x1bf43aa92a99ecea8b87b8ae5bffc02abc4d3c3623301ff19b2f,
-  0x1667e324453bd83b1fedccd6754552fd58bf121bf18c1e3efe4dd,
-  71,
-  0xd2ad9230782193e71e0b0c153c10a653cb7e07d9ab1a59bc5919,
-  0xf1f18dc0096f719be205,
-  0x12d7f4b310ad107a48777c6daf979faec0469bb8929143e9f845e,
-  0x2e5df25ed6c237be34e629fb0a544366bdb8f9eb5dfad,
-  0x178af6e942f70db2988b7dcd3c098ce4aded3fbc60886ecfdabb1,
-  0x16a306c6fd5e4ed89a569dc3488033df7,
-  0x81a583d5ce54ddc8a38c7cdccc9f8cddf7f85d42dbce202606e2e734486,
-  0x265cf010378e5659789c511a5ae96b3dff057c5c9b1285ead6fc7d,
-  0x10df10f339c69d122a318c4e1fe44cbe,
-  0xb9171d963b510a5a3a4e,
-  0x85e15092375b195f97b5f2e6f94fd003d0242d0523090860676ee2dcd4ef,
-  0x90e9e7ba789f4d7ebed9a16a612a4fe7b6cd73b60753efed7b8c15,
-  0x14ccc825f35bee7f131e7b63743540ff6a765be98e0e4b456119c,
-  0xc2f3d43719d3be7620e9,
-  0x185a0dcd21594ac9b02cf2ad24ccb4eff,
-  0x68e633d0543a0fdb288c0d125694a402bba87c46226ef210ea22d64a5,
-  0x297c15b2547eb55c641aca151db787521cfb8033b118677a818aa79f730f1be9a,
-  360421471,
-  0x13124834b02ca3e8e677533515183fb928c6ab2c0e22615b5854736a8ac9b1872,
-  0xfe3d10727d4bffdd1f77e972d50a45e47ba63bb5da82e7ebab188a14860ce56aeb,
-  0x3f89861db3dab1ca03a5,
-  0x68784af2b67b8f6cf071cf37c081d38f9437d051ebcf20a8298dea9d816621b6d556cc4c70,
-  0xf7d262fcb32e778f28dbf03a3077d80e278f82de058d917c189f,
-  0x1bf01e968100b80935384459e1beef,
-  0x17d52893323a90f7af399c3882b4a8c884fe0c6653b755e2e509751482c7eee1d6610199bece28b,
-  0x10df10f339c69d122a318c4e1fe44cbe,
-  0x14361347566c7c8e47ac7e0f6d4a5fccd,
-  0x73d42dbc1087]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_4 : XiongPacked.checks case_71_4 table_71_4 grid_71_4 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_4 (x : ℕ) : caseMatrix case_71_4 x = Grid.eval 71 grid_71_4 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_4 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_4_1 : caseMinor case_71_4 case_71_4.m1 = XiongDet.ofListMod 71 case_71_4.d1 := by
-  apply Grid.minor _ _ matrix_71_4 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_4_2 : caseMinor case_71_4 case_71_4.m2 = XiongDet.ofListMod 71 case_71_4.d2 := by
-  apply Grid.minor _ _ matrix_71_4 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_5.p.Prime := ⟨by decide⟩
-def grid_71_5 : Grid := [
-  [74158055464,3736622,0,3613971,0,70,0,1008476453,41,5919,0,0,4638,0,0,0],
-  [0,0,0,74158055464,3736622,3613971,70,0,0,1008476453,41,5919,0,0,4638,0],
-  [0,0,0,0,0,0,0,74158055464,3736622,3613971,0,70,1008476453,41,5919,4638],
-  [63866970912806,674111513,0,354422320,20,6432,0,4882828321,10773,3676697,0,0,4529923,0,17,0],
-  [26465706851384,136131852,0,725616651,9477,2323,0,245853537039,5898,1385758,0,66,2232366,0,63,49],
-  [22012513169459,574822144,0,570822918,3900,7730,0,202807129622,5682,2112277,0,21,4603651,0,47,66],
-  [36571899181095,18486558,0,637862941,828,9251,0,69562218815,4403,1385030,0,61,1255477,0,4,15],
-  [24426119050246,672340763,0,137891892,2322,6933,0,5406800431,10547,3815490,0,41,3159552,0,39,23],
-  [67307121934907,658449686,0,103297856,11331,15147,0,241243402543,806,397634,0,19,4398865,0,27,57],
-  [51849835853834,12050,0,607658289,8459,7237,0,86639841810,2696986,1840927,0,49,288900656,13,7460,15686],
-  [75016083543581,422126618,0,624172822,15911,320,0,236627886653,331290,856106,0,6,154930481,20,1859,12587],
-  [0xc213932271c,321787453,0,775042365,1552,16442,0,824051205,2755348,3818518,0,69,556476182,59,533,3618],
-  [39720211975683,692334899,70,473903917,3098,5916,0,47900206352,3618595,1390658,0,64,473839932,26,1597,10808],
-  [60491175237702,658318598,8752,620903453,1308,10757,0,120494768707,4528956,935190,5,21,1144129604,24,11537,7959],
-  [18971576506652,1077150267,12090,403976451,17418,11523,0,99828116269,273178,1786436,9,44,520881989,7,8245,2817],
-  [9329653521660211,245536795952,2060,155057728832,1546,3938858,0,66164374714408,3409193,389889538,68,19,605105152,52,7426,7970],
-  [0x2a00121f27160e,35051478027,12849,86117585731,9734,3751432,0,62951842842627,2764094,1143672869,70,65,639910722,49,9731,15379],
-  [0x7232625290d36,107392090919,7194,77645365305,2236936,3344130,0,49637577064457,2170145,188422188,25,1317,840963351,34,12589,3350],
-  [0x2833333642342b,112122334253,16695,60718522658,1710861,2964783,19,67160707047687,1706011,1160185145,22,2056,169747714,52,9235,15168]]
-
-def table_71_5 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1417333218,
-  71,
-  1,
-  0x79e5f32d6b3c964a2b08,
-  0x1eda9cb880f716890fa0,
-  500330841727528,
-  0x49a27114b9ed67ed7ccc,
-  1,
-  0x59e0ac7d087f66be6593,
-  71,
-  1417333218,
-  0x1b93247e1778ec8ef6d1779686dbf63c,
-  0x1d46c010dfbe4e486880cfafd99d15387,
-  0x33e66b2645f20fae42de3acb376a6,
-  0x4de4e8ceb634e433c0a6f9b7e8df78c2,
-  1417333218,
-  1,
-  0x880b95d76e43986332f57cb3e6632,
-  0x2352171c0507b4e6cf8c6c0f92ddea5f7,
-  0x79e5f32d6b3c964a2b08,
-  0x6b36aed8f4ccd775ed7f0f4a57c824b96c9388,
-  0xa20462a28edddaa9898c2ecceb7f5,
-  0xf3cc15dacdb612ede9d6d5588def19738ace37,
-  1,
-  0x8cf46e4ac5ac75736b57d5ede1f329e28c0ef40c,
-  500330841727528,
-  0x5c6905b7404a56c82b312354b8e331859f9177e97484068fd,
-  0x1722c1176d9eab13a87ef7709ab87e9082d723d84097d7e00e,
-  0x49a27114b9ed67ed7ccc,
-  0x4326dba79c94cde14562b776e05f1cb9cc4760998000f,
-  1417333218,
-  0x1eda9cb880f716890fa0,
-  0x1ec89db2bed5daad21123d1e259c0e778f092f6f1dff525e817ac,
-  0xb283f6e880ba221676a7ee244319428788c9d5511220,
-  0x59e0ac7d087f66be6593,
-  0x4523071759cfc0be7fa5f0af8ba1c794f88e3fe393054f5df6cf,
-  0x1af88be882f4354724e4345a1b27f38b76d71dec66a54c18d9407,
-  71,
-  0x11d58c68cedef13fa218e048693d9b6ec414fcc8a78674427d78c,
-  0x49a27114b9ed67ed7ccc,
-  0x6d5ada6036609f57a8f0c0e671eea698b7600bf2f5972ca1cac7,
-  0x51078eafb846c0e980725b9548ec1c6bccd2145e883d9,
-  0x731b86b85ac0c07a03cf963168e199208ec30e8e703950d3646e,
-  0x1b93247e1778ec8ef6d1779686dbf63c,
-  0xbb694ed1949a68fde0ea52fe7c66ae87267434e8663a60f590d4ac4171b9,
-  0x11129bdea3047d7e3c566b5624de8a0db90c0bd137b83b21e5aa44,
-  0x1d46c010dfbe4e486880cfafd99d15387,
-  0x59e0ac7d087f66be6593,
-  0x4004b2dbf33c26d546f1f445878beca9761af974ddd29c08bf8c41134ff9,
-  0x2a9f27d19246a7d2ada69cbabf8adfd74a00d4e5ab507b12271bbb,
-  0x94ad236a2392eef0482a0414adeeedec915b506e7ec54c9690d9,
-  0x79e5f32d6b3c964a2b08,
-  0x4de4e8ceb634e433c0a6f9b7e8df78c2,
-  0x6e2502f5d15a1de1c6b908729e584c9feea67390a88c4bed5208a732a,
-  0x2dda578c473049160b2339ef381b783c8e76bac2d76d8b65750f978c8d9e98353,
-  1417333218,
-  0x15d01205369e7cc33bd52edda24bbe0b846f85d86577bde28db390f2b30a0747,
-  0x447e60ee528ae0858be009dc1cbda41392e02191c3992036e8d416a70d8826dcaf,
-  0x1eda9cb880f716890fa0,
-  0x52d01f32eadfea5b14446202a2778a3962c7ba929d996c52a4d273cdafb90a9ad000eec5c2,
-  0xcc9b641b2592a6f1569fe29cd3ff34f6bd376879b1763ce7ff09,
-  0x880b95d76e43986332f57cb3e6632,
-  0x280a4f3c95fe95d3afdde031e7a05230ebb62af7eb475e6910c27907bea985cd333486328a644a3,
-  0x1d46c010dfbe4e486880cfafd99d15387,
-  0x2352171c0507b4e6cf8c6c0f92ddea5f7,
-  500330841727528]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_5 : XiongPacked.checks case_71_5 table_71_5 grid_71_5 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_5 (x : ℕ) : caseMatrix case_71_5 x = Grid.eval 71 grid_71_5 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_5 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_5_1 : caseMinor case_71_5 case_71_5.m1 = XiongDet.ofListMod 71 case_71_5.d1 := by
-  apply Grid.minor _ _ matrix_71_5 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_5_2 : caseMinor case_71_5 case_71_5.m2 = XiongDet.ofListMod 71 case_71_5.d2 := by
-  apply Grid.minor _ _ matrix_71_5 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_6.p.Prime := ⟨by decide⟩
-def grid_71_6 : Grid := [
-  [34746007823,142135,0,2361866,0,28,0,856305960,59,4361,0,0,4413,0,0,0],
-  [0,0,0,34746007823,142135,2361866,28,0,0,856305960,59,4361,0,0,4413,0],
-  [0,0,0,0,0,0,0,34746007823,142135,2361866,0,28,856305960,59,4361,4413],
-  [41885209275419,940062736,0,285944097,16,16959,0,35115311423,2820,3288638,0,0,1972036,0,55,49],
-  [1323453979671,557336081,0,993277200,14100,9781,0,107645764909,4886,3284514,0,6,343109,0,19,28],
-  [0xb03081a3e22,1175591684,0,690433569,7480,17213,0,43792337725,4098,1379072,0,69,1651240,0,11,29],
-  [75059773185547,1006898983,0,856362296,9516,12559,0,168142900037,17155,4537102,0,66,3285052,0,61,52],
-  [44079773713423,1092695618,0,2167063,8990,6175,0,257800344383,5958,1645072,0,49,4004894,0,58,61],
-  [8873839900686,1178678540,0,1111633680,16961,7746,0,43021255436,529,398903,0,64,4275227,0,3,60],
-  [33076486876457,927142683,0,1127562762,13126,1040,0,26105485360,3540744,3683590,0,54,473641027,46,8507,15385],
-  [7709922178344,721956674,0,138751017,23,6920,0,82376997183,536835,2563109,0,19,1042352193,32,17421,293],
-  [0xd350c0e4338,303906838,0,772869397,12831,15,0,250166253364,3097889,1318413,0,64,455093536,23,2310,17477],
-  [27715829959465,202916933,70,637807649,12068,4403,0,133634658372,593699,459071,0,28,874980101,18,10526,2619],
-  [8908871439675,672931591,4165,640491839,4932,3884,0,86539509057,2367037,1120525,65,61,470360605,5,8483,15412],
-  [9935064798503,1093415732,13588,185140492,12305,3095,0,5104742951,1452329,1379336,60,18,305409844,11,1566,17731],
-  [0x251e071b462146,48321412669,7210,43002966081,10811,2826286,0,35235929529406,3550730,973553976,25,44,52307012,58,10038,7186],
-  [9608653610029858,258872588590,6960,262782198280,7485,1839387,0,43181637046021,4132113,222430022,52,4,19085062,64,14594,2861],
-  [0x2b4017180c2e37,237298133315,13107,77897144588,1064479,148033,0,19869240267019,17158,992101903,43,16657,708903943,39,16406,10048],
-  [0x73a0b412d0d3b,262229136922,14632,237011872794,2233365,2102064,29,32040827094816,3545632,17039937,41,1308,805572671,4,17417,8742]]
-
-def table_71_6 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1756990385,
-  71,
-  1,
-  0xa2ae8264574f9579f07,
-  0x460f159db4b474e9bf51,
-  627581333597795,
-  0xda4a0df63ee52d5cedb,
-  1,
-  0xa32f77b7ae0b0b78e80,
-  71,
-  1756990385,
-  0x1a92f85414ac6b25aad70bacba8130585,
-  0x1196fe8843aec406a5e41688fff03a002,
-  0x8190aca8ede7e846ebf441ae36581,
-  0x1159fd7bf85abc09c0b753bf3fa0fdca7,
-  1756990385,
-  1,
-  0x138424bf527f5454e9d4038aca13f,
-  0x1d3b7181f9efefedac7e9a99a3b8a02c4,
-  0xa2ae8264574f9579f07,
-  0xf37284130a832fe018c63fd3decd610c83d0ee,
-  0xd0a37d55172ec8fa5cdeddb72c94,
-  0x23553b48ed13b799b84256252a2c00cb0634b4,
-  1,
-  0x13673b4126d117e8ab4ac402c8e8ac025e833002,
-  627581333597795,
-  0x147f5d1fd3bc4dd609e732563ebe60566406ac8a8ef6b27e93,
-  0x25e8e5d7a9bde069f14775e78fbe82e30160a8a62f5883bdb,
-  0xda4a0df63ee52d5cedb,
-  0x28588773992e28f3097aa9db6716208f239fd717c595e,
-  1756990385,
-  0x460f159db4b474e9bf51,
-  0x1ecd8ebcaef711d70e12ae33eea45047cd6d98d63a39bab4f7c69,
-  0x27cc667c0251b6e9d7377032f0ba8d9e1033e1b9197df,
-  0xa32f77b7ae0b0b78e80,
-  0x206471b0334442c4bc55d8af941f7865d53af99e18148745deee3,
-  0x6ce8a4779d130f2674133be64fd3e1a856c9d21837f1573071f9,
-  71,
-  0x1c493b76bcc645acbb8715d84c95c88a1b0b663df43b64eb9da41,
-  0xda4a0df63ee52d5cedb,
-  0xf21ae79037aa5717bbb4397cc36bcff01027ed8dffbd338e19d7,
-  0x430e1ca71f2fab3b30804bbe0b238c3a5ef6584d31fa6,
-  0x68c46cdafc89b3238c9dc3040a97341375a0a72e1b66f0e55cfd,
-  0x1a92f85414ac6b25aad70bacba8130585,
-  0x7164ae5c39f7974a21842f48b30412c4cf18fb390bab795d7c5507f349d6,
-  0x2a9ef06486cb2a0fc410c914363ce4b285f88a0b32e5b2e1d2beaa,
-  0x1196fe8843aec406a5e41688fff03a002,
-  0xa32f77b7ae0b0b78e80,
-  0xdc901504665a66b3ef905e0793ec52c7a82a32ecb4ccd0abbe9909cc107b,
-  0x44a027628fbe4292aeab865e974a483cb2e262808d6f4ed1467c0,
-  0x1f7fe9832bd3ee6c95d88ee8b2cba4b08137499e384d900d91cae,
-  0xa2ae8264574f9579f07,
-  0x1159fd7bf85abc09c0b753bf3fa0fdca7,
-  0xd24268110540e5f60ee3582bc23954747c1c7b712042df6e473431fc,
-  0x19a5eb0c958646fa7d9b76c19961665d5f078a2f4dcfc56d7cd2070090da9aabc,
-  1756990385,
-  0x157a22275e9d879ee22f608044decac1f9a1b571dc64de0858fe9aedcb832a6c3,
-  0xfe3c9118218f75b98cecabd624a2e74c7e54bc8b9524da04be6faa64289e6d9e63,
-  0x460f159db4b474e9bf51,
-  0x18ae25d7e1d5b1248dafcd3d84aae7153117b243ea75373e39bb929679d9d2a1ad53e11ec1,
-  0x206082745460ed7400f7cd98ad70e900a4054d6d3ce7c160d1393,
-  0x138424bf527f5454e9d4038aca13f,
-  0x1749082b8dba9b6a5ec75b527d421e9e702f17502b1193dd246ef20cad3b882e032d85eb7d27ee4,
-  0x1196fe8843aec406a5e41688fff03a002,
-  0x1d3b7181f9efefedac7e9a99a3b8a02c4,
-  627581333597795]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_6 : XiongPacked.checks case_71_6 table_71_6 grid_71_6 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_6 (x : ℕ) : caseMatrix case_71_6 x = Grid.eval 71 grid_71_6 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_6 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_6_1 : caseMinor case_71_6 case_71_6.m1 = XiongDet.ofListMod 71 case_71_6.d1 := by
-  apply Grid.minor _ _ matrix_71_6 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_6_2 : caseMinor case_71_6 case_71_6.m2 = XiongDet.ofListMod 71 case_71_6.d2 := by
-  apply Grid.minor _ _ matrix_71_6 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_7.p.Prime := ⟨by decide⟩
-def grid_71_7 : Grid := [
-  [69495237424,138525,0,1197109,0,37,0,940249357,60,7686,0,0,9752,0,0,0],
-  [0,0,0,69495237424,138525,1197109,37,0,0,940249357,60,7686,0,0,9752,0],
-  [0,0,0,0,0,0,0,69495237424,138525,1197109,0,37,940249357,60,7686,9752],
-  [0xc1746181016,1008019976,0,103817509,51,1810,0,202536862979,10787,3161615,0,0,2885174,0,51,19],
-  [46312938483265,152251715,0,134809614,15635,10022,0,167908348735,15165,4472128,0,63,4330816,0,24,0],
-  [60726830441522,893589567,0,17909257,16401,8484,0,275097074713,791,2033217,0,37,3150111,0,23,34],
-  [47310240891947,505822218,0,909457466,9752,14351,0,254561168454,554,1513246,0,2,1970711,0,50,2],
-  [38582548170802,1007361300,0,839784962,11533,6214,0,202705472275,24,1966646,0,36,1911586,0,45,2],
-  [60662504698395,673070089,0,824770618,6672,5926,0,236727578137,17164,3283488,0,35,2295357,0,34,51],
-  [45367742900770,893525817,0,1077362970,291,9764,0,90986974988,475145,4327956,0,60,908866571,25,8711,7700],
-  [50813995328279,1111897926,0,305217090,1330,3894,0,39481119045,1981730,3675929,0,26,993264913,68,6149,4395],
-  [43096441239555,302725423,0,1010631699,6414,7980,0,35267280938,2496566,4133182,0,11,1175596289,23,546,7944],
-  [60520505087769,289619722,70,218701584,9267,12841,0,164118211122,4472625,3213105,0,35,973801514,56,6694,12294],
-  [0xf0b18163928,168034628,2567,889535029,4637,5155,0,116688422671,1522722,803627,8,31,772607248,5,12866,16700],
-  [36538280708359,606939702,17206,170788408,2100,9510,0,274932762904,3292477,1060137,11,7,1058092599,61,4109,8992],
-  [0x331f15193b3801,284425521967,8714,60519431491,17422,3219767,0,2251454815024,3676466,1127093013,13,8,975898144,7,11293,837],
-  [0x2c132a0c2d1011,47466949687,15382,112343459389,8511,1313845,0,26612036796997,2366257,390152492,48,49,824782362,64,12076,53],
-  [0x3e1c4328280d28,220087265837,5143,43507531808,665402,3817536,0,8805322989862,1259798,856623401,16,2101,390400546,31,2050,11546],
-  [5911069340286779,159216701200,3118,133683682871,4270355,800051,48,46361035020329,2562621,537660700,41,13346,404821054,46,38,9274]]
-
-def table_71_7 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1362216349,
-  71,
-  1,
-  0xb89b608c719ce162367f,
-  0x1b4a08d0e2d12d385842,
-  482118950759709,
-  0x102f3e86b333f596ef8b,
-  1,
-  0x60e017e6396c26edb51c,
-  71,
-  1362216349,
-  0x17d0d391d4c8feea52592334e9e00fef,
-  0x221bae46141d55daca5cd5cf5130d5671,
-  0x2d6b823b21ec4b0334da6a0efc2c8,
-  0x197060253d52d609238f0fb2a438fe670,
-  1362216349,
-  1,
-  0x19f82552a3365c5ad7e13b07f2959,
-  0x20cf02bc8ad6f7f3bb2085450874875e,
-  0xb89b608c719ce162367f,
-  0x5ed397f4fdd7569eff6da017069c42b55dcf96,
-  0xaef938335d690127b1ed627af6400,
-  0x2c2a00b26ce67176a568cdcf2145dcd52a19df,
-  1,
-  0x9af64701adc1964f9a9502848a593ccdbdcfd2e6,
-  482118950759709,
-  0x158895f3959bf8398637cf2565bda843866aba8476b1635b86,
-  0x22923f8af414d6d5bb059df13377731ca4efae8884e8d7bf3,
-  0x102f3e86b333f596ef8b,
-  0x4e3e8c8b5b872bb639f4cd6c017464340e522c9d8f879,
-  1362216349,
-  0x1b4a08d0e2d12d385842,
-  0x17cfd0fdc10615af6efd83ee96ef59369363beb109eb8f4efdb78,
-  0x3a5c77867766e560a71393e3ca16ff60dd8dc23671426,
-  0x60e017e6396c26edb51c,
-  0x133f0e81668b29305d4ea816f3289598f873619ae10b2e71667d5,
-  0x21692203fafc532a17c90421bc3b0b51579c7f56d965339f90d9,
-  71,
-  0xc55815f43794278e6f1d813b892bd61a52746f17be7efb9b4037,
-  0x102f3e86b333f596ef8b,
-  0x7b3854f1646c5089f206a3c54697f27e641f3540ef0c6f293637,
-  0x4b37de93fb5743e553fba17e4d7e713c0c98b3d526e2,
-  0x1225ec126262ea7a8bad5e612577d6840838884ada61c0fb6fb58,
-  0x17d0d391d4c8feea52592334e9e00fef,
-  0xddd888f97d98bffac703c84f336173834371ce6e1b3a35d2de5b0dc3dced,
-  0xef0e7c16f86f7241a9bad7383fae51357589fb4c4f8d7b6d4c758,
-  0x221bae46141d55daca5cd5cf5130d5671,
-  0x60e017e6396c26edb51c,
-  0x69c254793e97e4d5f267c3400537d72d03f86239eb536a8a8ed5e72c0958,
-  0x66970df95eab919b9334cfee2b1542eda72a66ade3dd0881c8199,
-  0x21fbe9194a1505a0ea7c69281a8b91ba4b70cbe96e804f048d24c,
-  0xb89b608c719ce162367f,
-  0x197060253d52d609238f0fb2a438fe670,
-  0x78a418a65fe345cefc34fb85cad2ed0526d551d76aa0c4a652639d088,
-  0x45633e6700d59ee21e3a1942fcb4d61a4a6cdfd7d33bb4b8013c9341b1f1c952d,
-  1362216349,
-  0x446d0322956106e291511c47aeaf1d71e7d635c59d5febde4b01dfd55bc3fcfbd,
-  0x10ce0b267b18968f266d6a56132adfb1b59d630dbc799945c3d0d8ca089b5a5b6e6,
-  0x1b4a08d0e2d12d385842,
-  0x22a161bd2599d1866f577c26909213c21dc398840706cb32af999b214e80b0018f4fb4f892,
-  0x59709b54f6dd0c561681ff9a69ac62b636ca4d416d25726b4247,
-  0x19f82552a3365c5ad7e13b07f2959,
-  0x11e87edcb65a6ab9fb786194d8f8ad1238c592b4c953890d6e50e4ce59198a99faa399415013709,
-  0x221bae46141d55daca5cd5cf5130d5671,
-  0x20cf02bc8ad6f7f3bb2085450874875e,
-  482118950759709]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_7 : XiongPacked.checks case_71_7 table_71_7 grid_71_7 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_7 (x : ℕ) : caseMatrix case_71_7 x = Grid.eval 71 grid_71_7 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_7 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_7_1 : caseMinor case_71_7 case_71_7.m1 = XiongDet.ofListMod 71 case_71_7.d1 := by
-  apply Grid.minor _ _ matrix_71_7 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_7_2 : caseMinor case_71_7 case_71_7.m2 = XiongDet.ofListMod 71 case_71_7.d2 := by
-  apply Grid.minor _ _ matrix_71_7 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_8.p.Prime := ⟨by decide⟩
-def grid_71_8 : Grid := [
-  [219131349778,4076581,0,864546,0,3,0,218446644,70,9244,0,0,11048,0,0,0],
-  [0,0,0,219131349778,4076581,864546,3,0,0,218446644,70,9244,0,0,11048,0],
-  [0,0,0,0,0,0,0,219131349778,4076581,864546,0,3,218446644,70,9244,11048],
-  [42972070689079,692192522,0,554648350,34,11068,0,287898145066,4161,3227717,0,0,2954534,0,68,48],
-  [31959577145868,890050051,0,102319666,16386,2572,0,112508944385,14115,1259574,0,28,3147562,0,43,20],
-  [38689202119981,893788673,0,235276868,4390,3089,0,111891521568,10011,533523,0,3,1524742,0,12,45],
-  [29923712181544,588064525,0,524551711,5382,6956,0,223875181071,13335,1260560,0,58,3417860,0,12,43],
-  [0xd0b3e124644,857089832,0,959317563,12811,11830,0,91170162191,3380,4136735,0,13,145210,0,42,60],
-  [0xa3e43043518,171837965,0,20391999,4124,16155,0,107930919993,6403,10024,0,7,2967040,0,51,54],
-  [62870135653138,370420007,0,168034333,6204,8964,0,279189796410,991788,2639140,0,42,37624072,25,2861,11588],
-  [8887129222411,775291707,0,454764308,8494,10006,0,271172576786,1835015,4327192,0,12,1178744074,70,7708,3356],
-  [37409685717793,739313152,0,272308801,2628,10558,0,95581053205,4260894,3538998,0,65,944046615,3,6158,13630],
-  [38723947020582,776225297,70,822815551,9536,3337,0,108418834726,3674383,3488579,0,55,1159018300,52,15412,6660],
-  [66095372108347,455677448,1807,808850229,1053,4659,0,214903030057,3752473,71459,43,43,169755182,48,14113,3085],
-  [34274377206275,1142818616,13570,436477231,3883,822,0,112258652700,339970,3345187,1,53,910360875,6,3362,2068],
-  [0x3c2614263d4141,81722094107,2336,202789093700,16146,3089670,0,0xc1337432913,330010,1108362304,35,45,185150729,29,7970,13885],
-  [0x2e1132372e3729,296454210615,15369,43923603747,12073,664601,0,72834744792080,3556417,138225664,44,3,1175274301,36,16160,17169],
-  [0x81d25242e2626,52365116957,17447,219550777628,472898,69688,0,33174380748848,476710,87894790,12,11061,671691043,51,11070,1092],
-  [0x2e252c3e1b171a,220204042540,2605,21998276156,733249,2440227,68,23244617361964,1187360,17510977,32,6951,406329103,7,17724,5176]]
-
-def table_71_8 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1307813135,
-  71,
-  1,
-  0x4b1d27de9fddc7f7a3da,
-  0xbf19dc809248798046b0,
-  463910668096735,
-  0xdb863f52766893897b8e,
-  1,
-  0xcbd54993de93c47788d4,
-  71,
-  1307813135,
-  0x155793143ee00477ae292877a8788679b,
-  0x1d447aabaa5987c5d0e8738920803e629,
-  0x15de0acc9a11df57db773f1a6510a0,
-  0x1676eb55e032bcc22e7a880543a501366,
-  1307813135,
-  1,
-  0x19819de6683e3afd383f7d860050f8,
-  0x93469eaf4d7326d920c3746c261aafb2,
-  0x4b1d27de9fddc7f7a3da,
-  0x2980dcd27bec3ed3f25c97f527f7cb9866a9765,
-  0x177c1caa102aa3aae055f6f2177794,
-  0x2eebf778181a8c2a85c50cd10167a7646a87b2d,
-  1,
-  0x1b70d0bada4e200020d66e3b32dad53cd7e89c62,
-  463910668096735,
-  0x16a4c4674319132d19378887b7913ff81aa743717edf5c71b3,
-  0x6fb6e027a716baac636191504f26240127fc9928c6bc5f974,
-  0xdb863f52766893897b8e,
-  0x4322b89f4024d264bf8c7e6d97317f884c827f5a35cfb,
-  1307813135,
-  0xbf19dc809248798046b0,
-  0x1d1abc256945aa743579e3b23505ea2a05b018a9f49f69c847e66,
-  0x3388f4c1fcf9dfd39f291084e4a8ff3c125a9d23b5cb6,
-  0xcbd54993de93c47788d4,
-  0x331d8182bdb337c2628af3bfab21cb1d3ac21a118fd5a26f73c5,
-  0x1f7b9a5ed4047532571b400e6c1a950d1091ef4236ad367a2d896,
-  71,
-  0x2ecf0ed12a437e220893e4cd28b91f43a01260be4fbf1dc05beb,
-  0xdb863f52766893897b8e,
-  0x1b12d03dc1ca8f68b99378a6afd57e016609f56a723adad9a4142,
-  0x151b55d2387043e604ff7b590240bd532e9a47e59f388,
-  0x94a96a64b7ca49f69c65dcc9e37f1e853300c4425f1cb098438f,
-  0x155793143ee00477ae292877a8788679b,
-  0xbc094acf9f01edc5e16a0e3f5917f01dc13e6046a4d0b290cc946c473e18,
-  0x7317e532267733b1725f6952bccd97349b31fdc6bd8dc98df33f59,
-  0x1d447aabaa5987c5d0e8738920803e629,
-  0xcbd54993de93c47788d4,
-  0x2401fcce7a868197989ba5193337940fb3a73db774d0d1bbcfd25d04d001,
-  0x841d849809d67595f5ee1891f00ffafea127b2ee4c53056723448f,
-  0x913817082b190d12048cb6f024695aa191695714b387710d1856,
-  0x4b1d27de9fddc7f7a3da,
-  0x1676eb55e032bcc22e7a880543a501366,
-  0x14fc70928189a592a507118f9f036a546cf3bdb6931a9305c119fd176,
-  0x2c3ff7f6f638ab82d7999865155ca68707647ae23003b27e59cddd93cf8377240,
-  1307813135,
-  0x274c677cfd9dde1b7b9b25af45b831546febf0d00a1cb44cebd148f3c741f5d0,
-  0x11b884cfcd0fcec041a1d31ef7b87aa83b44cad4dd82720b8dd0feaa6363652cee5,
-  0xbf19dc809248798046b0,
-  0x2841c47077d0847ed764bc69668630159e43b155aed09d2702358e3b4a174268f494dc0fae,
-  0x169223f2156d8a6c522986f216342148be70935b12fd13c7e4563,
-  0x19819de6683e3afd383f7d860050f8,
-  0x21219b150deaa9e6325fd307f28abe4e551d1194cbd715cd4249471ecdf5106ba8144b09dfb9de2,
-  0x1d447aabaa5987c5d0e8738920803e629,
-  0x93469eaf4d7326d920c3746c261aafb2,
-  463910668096735]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_8 : XiongPacked.checks case_71_8 table_71_8 grid_71_8 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_8 (x : ℕ) : caseMatrix case_71_8 x = Grid.eval 71 grid_71_8 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_8 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_8_1 : caseMinor case_71_8 case_71_8.m1 = XiongDet.ofListMod 71 case_71_8.d1 := by
-  apply Grid.minor _ _ matrix_71_8 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_8_2 : caseMinor case_71_8 case_71_8.m2 = XiongDet.ofListMod 71 case_71_8.d2 := by
-  apply Grid.minor _ _ matrix_71_8 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_9.p.Prime := ⟨by decide⟩
-def grid_71_9 : Grid := [
-  [77712671518,335674,0,2563598,0,42,0,591139860,10,4139,0,0,5434,0,0,0],
-  [0,0,0,77712671518,335674,2563598,42,0,0,591139860,10,4139,0,0,5434,0],
-  [0,0,0,0,0,0,0,77712671518,335674,2563598,0,42,591139860,10,4139,5434],
-  [38732468781074,587930176,0,1092426553,67,5929,0,138515394869,7470,2698242,0,0,727050,0,32,28],
-  [38534868703001,119423546,0,990134585,3600,15415,0,211009868297,13330,1390852,0,59,3482682,0,47,50],
-  [0xe331f3f0944,924527401,0,270417454,3612,16414,0,129791831352,3637,4008199,0,59,3740714,0,45,28],
-  [27655378637586,890315029,0,924793390,13355,1076,0,69863878952,12306,4260411,0,67,2957082,0,14,25],
-  [70506655793716,637673227,0,1041439804,8005,15676,0,228527060757,568,797442,0,14,4140858,0,42,70],
-  [50753999477009,842276373,0,471220485,12296,1062,0,283975095103,581,4604435,0,40,3211297,0,40,26],
-  [51788919348282,539900164,0,941295396,13359,5401,0,120545480727,1578024,1194273,0,29,439232527,18,5180,16157],
-  [25564167215917,941037371,0,171259955,810,17419,0,171950412853,1118522,2884384,0,38,809313086,7,6679,4622],
-  [39612622045236,103097129,0,807616532,10780,9734,0,232599930161,1640498,3473471,0,32,557914429,57,2358,9984],
-  [17760163533571,907424771,70,1043730196,47,307,0,116873964582,1712187,1918504,0,10,671562036,18,17706,3892],
-  [69373051874309,657794085,14643,722091539,2857,801,0,142070135853,1120785,4140592,12,14,404043559,62,3362,2351],
-  [51836465920267,71512836,11266,153953830,4887,17204,0,78454197010,3145734,4405540,13,17,436930564,38,5158,16179],
-  [0xf13453d0a151d,73639672872,8251,180439037202,1552,3289922,0,52862947049275,7182,440682034,3,57,791951412,47,16940,16919],
-  [8202546832482581,284274863888,12805,288485545796,5144,140319,0,39652312622883,796980,926036504,18,18,1178605632,53,9754,12046],
-  [8451036427392819,146398002981,16943,146347933227,3753237,4538159,0,27647427290889,2167314,421932817,55,3097,237372481,16,11794,5171],
-  [631218728087829,253958176069,2618,43640166212,2629142,3941391,30,64025346584110,2374179,958277154,29,14647,152113465,41,4162,10508]]
-
-def table_71_9 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  861499589,
-  71,
-  1,
-  0xb54fd5c1a8043b267196,
-  0xda507ef23cba45263741,
-  300254436460019,
-  0x75bb5f28c0daed13b16d,
-  1,
-  0x39401b60bf09b9c6ebc9,
-  71,
-  861499589,
-  0x108e92a5a200bb63e6e88cbc8c6a471c7,
-  0x1144dbdc5a6c28e6e9572fda25d921fcc,
-  0x191aebfcafd97a5ef69dc4094cfcf7,
-  0x7fd3608d8a91f35f31c6f31a2859d86c,
-  861499589,
-  1,
-  0xd5d6bc8226ff0c0f52b9a21908a59,
-  0x1bdd27670a57a3a5e257ce86972ec347d,
-  0xb54fd5c1a8043b267196,
-  0x2f69e2473cc0e00495953936f145724d7cc8185,
-  0x67aee6ea7609eaafb007dcaae76c9,
-  0x18d0823f054ab36396af9e58d81b857715145ba,
-  1,
-  0xba1c20923f2af39465ddc07423a45cb6f436decd,
-  300254436460019,
-  0x4412f070e14a8dd098738c94778fc16dedd1706a96e1da85e,
-  0xd76daaffa788c715117bcc1fd55dd560695af05e2afbc23c,
-  0x75bb5f28c0daed13b16d,
-  0x279af4be7b150de94d236be00f69452320d71abe11720,
-  861499589,
-  0xda507ef23cba45263741,
-  0x1681b45102b06c179bc0f87e37204b790bf0c87c8b0232467b487,
-  0x12524d1df3affecb3c0172b2338eb70d08416efad5db2,
-  0x39401b60bf09b9c6ebc9,
-  0x5fadd3f892d31c3a4c47a055c46e91ce48facde3a0206306bc98,
-  0x18890166cbd8b458bc521a93a8db6860483431e1ae74ee4a09ee2,
-  71,
-  0x69215c2e7000f3b73a3754ca0e54b4389c8c3339103044445c39,
-  0x75bb5f28c0daed13b16d,
-  0x1c42e50f76681643075d8452fdba7821b8fb39d5e9d35bf8a3e8a,
-  0x3fea6b3a58bb3ec4b7d3c6284e862fb429068d576024b,
-  0xd1286210420b9d86d9db09b2c91c8913d02c9602f7eb73131c4d,
-  0x108e92a5a200bb63e6e88cbc8c6a471c7,
-  0x6f168c3086376384644cec4351ad3c2f396611a9cc29ed4c1fc23731d87e,
-  0x84227efbdceff3576d9ace7157fc6efd1e50e8ca1fe365e0bc2a6d,
-  0x1144dbdc5a6c28e6e9572fda25d921fcc,
-  0x39401b60bf09b9c6ebc9,
-  0x1b376857516f94aa76f5fe9db603c9d6f457356a02f52b3341481018c621,
-  0x44364e820f28e85f81b885cfbd1a7cf2d9b60b9ac8d7bdbb2c547e,
-  0xbcbbc0fcb86012fe74a8f031bb6e3bb26d1c2f38988f749cda40,
-  0xb54fd5c1a8043b267196,
-  0x7fd3608d8a91f35f31c6f31a2859d86c,
-  0x9040f0655fc9ef349b0397862ac032d34aee418d4a97310c7837d1df1,
-  0x726495ab50190c2cf580c96a0dda0a96143f492c831433ee25b40b9a654de510,
-  861499589,
-  0x3a70ca87c2f29acc2372bb8a21504e6751221bc46226bf5ca7e92954de329bad,
-  0x30f25672e61302b031b80a6222187bb83f538c170cd548073a95b8942bc9c5d92e,
-  0xda507ef23cba45263741,
-  0x65845a55d9d11ab30bfa06d71f03109b5c0f0b07ac80f687502af13eaf7d61fc478108ce90,
-  0xf41b91ce541af938af192e25d9eb03e89b7a7338fdfc74477a2e,
-  0xd5d6bc8226ff0c0f52b9a21908a59,
-  0x1b80969b267ec09371d5bfd3149e798ddae533023a3bd0035bbebc69706e2234f0c2f1f9670b46d,
-  0x1144dbdc5a6c28e6e9572fda25d921fcc,
-  0x1bdd27670a57a3a5e257ce86972ec347d,
-  300254436460019]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_9 : XiongPacked.checks case_71_9 table_71_9 grid_71_9 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_9 (x : ℕ) : caseMatrix case_71_9 x = Grid.eval 71 grid_71_9 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_9 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_9_1 : caseMinor case_71_9 case_71_9.m1 = XiongDet.ofListMod 71 case_71_9.d1 := by
-  apply Grid.minor _ _ matrix_71_9 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_9_2 : caseMinor case_71_9 case_71_9.m2 = XiongDet.ofListMod 71 case_71_9.d2 := by
-  apply Grid.minor _ _ matrix_71_9 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_10.p.Prime := ⟨by decide⟩
-def grid_71_10 : Grid := [
-  [193863893000,665877,0,2307904,0,27,0,623062337,49,2561,0,0,6718,0,0,0],
-  [0,0,0,193863893000,665877,2307904,27,0,0,623062337,49,2561,0,0,6718,0],
-  [0,0,0,0,0,0,0,193863893000,665877,2307904,0,27,623062337,49,2561,6718],
-  [21015309335071,975442948,0,288631090,31,7691,0,129939808260,6925,3818033,0,0,3869990,0,12,40],
-  [41962471831615,86901827,0,19596571,15404,9770,0,232684862225,17697,928005,0,60,3807279,0,9,1],
-  [30803911588367,370621971,0,923281411,4619,10285,0,228677587516,11816,3021084,0,18,3158277,0,0,51],
-  [3458305242694,722411322,0,1008868613,1033,5434,0,43387917851,15898,66363,0,4,533302,0,30,57],
-  [52987417539868,1110254646,0,991051588,15369,9279,0,74092515881,4149,275982,0,60,1511198,0,70,28],
-  [25473488602425,672994355,0,1158816770,8719,14389,0,26814252603,11312,2505265,0,34,2426934,0,3,27],
-  [27539737032753,907031345,0,793126206,15621,1065,0,180845092902,3160371,998189,0,1,1075842323,41,12338,4105],
-  [63918242531593,1040321798,0,1143079442,11299,0,0,263136944952,3222835,4007224,0,23,302792974,61,12602,10249],
-  [40875895958053,739324973,0,774060862,9480,14599,0,180724239681,3021124,866094,0,0,239407397,42,11820,10040],
-  [48594136475939,557319944,70,1177420091,16922,259,0,128952239157,4276272,4015414,0,24,1059012418,59,16692,17691],
-  [44045077919234,205391930,2838,641547525,13868,13331,0,22031371538,1260041,1310741,11,0,1024397827,47,7199,8502],
-  [74973100508174,2628164,15925,959596046,15428,3587,0,155459130641,4132892,132608,62,62,489044245,24,1069,6448],
-  [0x38424611311840,103166186015,2368,146418961153,16906,2688804,0,35266416161085,4336903,407057409,9,66,488773413,7,17719,14887],
-  [0x2e0c4607081c46,172556031259,1572,142808919829,4150,1392961,0,6735014995219,596773,672481072,6,55,807485956,17,6674,17167],
-  [0x443d27112b3237,81991439430,15930,108132503566,733240,2952503,0,54044314967872,3481404,172174393,62,2864,438640690,27,12337,1814],
-  [7626406028522034,228760954886,5392,241055050549,1053232,3483714,22,51888123164967,2294546,456531517,32,4152,555485443,31,1347,4117]]
-
-def table_71_10 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  346822536,
-  71,
-  1,
-  0xb1ccfbc5f4d687319b6e,
-  0xadfa6e05b28dfda1b33,
-  0x6b9c6b2b9c5c,
-  0xcaf936144fda52849798,
-  1,
-  0xd2e0ae2be0c2cbed7c23,
-  71,
-  346822536,
-  0x82c5af395efd806f410ed23153419404,
-  0x34b097f5c28b324aa8b86163e6102ea8,
-  0x1371b82e235d9f140063a0399c101,
-  0x12bbeab807e715c90c714d7e125290180,
-  346822536,
-  1,
-  0x177bc325accc14154ec471b5febcfe,
-  0x14ac0d786850e8cecc1cdfd6c35b6d267,
-  0xb1ccfbc5f4d687319b6e,
-  0x25c913878d21f2eda64af199776762ab011c38,
-  0x184b6f45a9ea024fc2326440851d55,
-  0x2b53bc329d2bae3dd7f1bba6a90a78cbf827c81,
-  1,
-  0xa0dfb5d6a3c3bb3ff6190d28b5a4de8c8e990ecd,
-  0x6b9c6b2b9c5c,
-  0x18a7def50d665a7c6bb243e2a10cc048426b15de3cceab5264,
-  0xe3dbd0f2da9694818d9fb52bc9394b49fc1ef884d871f138b,
-  0xcaf936144fda52849798,
-  0x78d00a3c313f7be61b0b330fdbefa158ba74b1b36772,
-  346822536,
-  0xadfa6e05b28dfda1b33,
-  0x13a8c35a67ddc92a7e22f5d29a7c9dbd0671866ccb9129e552ff8,
-  0x2af8567ca2bd26fa2618a1e577f45db81874d159c3154,
-  0xd2e0ae2be0c2cbed7c23,
-  0xb8d4f5ea17546f2fd34755ec823fe5628dcfd1019a4fc2775185,
-  0x17a2b36ee1a4d765d1837322a1142496ca5e32ee32743fc82b723,
-  71,
-  0xa2751942933ba9184edbab4d84f0e0f71d05ba8d0f72062a1d88,
-  0xcaf936144fda52849798,
-  0x130348e6e865f2845ff8d360f1e1fc472ba36ae45f96c86ffbacd,
-  0x2f69e238b2f3e6ccaaef957a69a461695b0ff7e5c9887,
-  0x197263cd5b2ef9ddd506546922d25beef27bdbcf1f7247275c690,
-  0x82c5af395efd806f410ed23153419404,
-  0x13ec035eb6b472192b9a9f3e5619575351c32c525aae3e36b90dc5c9f137,
-  0x6656fb590f7133ed1599b5e7d7283d943d322f6f3a1482a25dd88,
-  0x34b097f5c28b324aa8b86163e6102ea8,
-  0xd2e0ae2be0c2cbed7c23,
-  0xaefa1409eaf9723b999f434bb57af3eab8aa7e9b2fdcd473395fac064117,
-  0x7977eb94770a52dce215caa666ed1722dcc3b3afec20f88cc18cd7,
-  0x158ed540d4bfecf9cc1c04983034ec27399f14ffc5742c20aacbf,
-  0xb1ccfbc5f4d687319b6e,
-  0x12bbeab807e715c90c714d7e125290180,
-  0x7de0827ad7952b8ae35c9850048022abf5bab4f90b90a20983e04b08d,
-  0x28a4e2f1b39320bd72b4998f299daedd6a0b6272e2935e5abc24dcf68f9b8550e,
-  346822536,
-  0x3ffa9c2eb03c26447ed7d26c63129c1a41eab6f0910dfc8a6386d568ca7bc1f15,
-  0x133fc41a3123291041e4b813f2ee2ff1fdde99851285d29f89dec582ca3e7cf89f6,
-  0xadfa6e05b28dfda1b33,
-  0x28b25d36673cf9590102c48082161d41a68047e6ac6cea56156f1c5cf21ed6d9ccadf47907,
-  0x21ee903def2a9e593c2eea50b62f1f116a803929ec3175025a0ae,
-  0x177bc325accc14154ec471b5febcfe,
-  0x279826a5be2555aef2f162bb1d349a69c20caa7e3e68eb9df3cf6a605d2854d943e3b38e100768e,
-  0x34b097f5c28b324aa8b86163e6102ea8,
-  0x14ac0d786850e8cecc1cdfd6c35b6d267,
-  0x6b9c6b2b9c5c]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_10 : XiongPacked.checks case_71_10 table_71_10 grid_71_10 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_10 (x : ℕ) : caseMatrix case_71_10 x = Grid.eval 71 grid_71_10 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_10 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_10_1 : caseMinor case_71_10 case_71_10.m1 = XiongDet.ofListMod 71 case_71_10.d1 := by
-  apply Grid.minor _ _ matrix_71_10 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_10_2 : caseMinor case_71_10 case_71_10.m2 = XiongDet.ofListMod 71 case_71_10.d2 := by
-  apply Grid.minor _ _ matrix_71_10 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_11.p.Prime := ⟨by decide⟩
-def grid_71_11 : Grid := [
-  [214802890786,2114100,0,2360893,0,57,0,856564236,40,10795,0,0,52,0,0,0],
-  [0,0,0,214802890786,2114100,2360893,57,0,0,856564236,40,10795,0,0,52,0],
-  [0,0,0,0,0,0,0,214802890786,2114100,2360893,0,57,856564236,40,10795,52],
-  [63991892291633,857291575,0,405023772,40,8195,0,206951224840,10264,1784070,0,0,1641512,0,66,17],
-  [42889912654119,1090585617,0,36189971,15925,1327,0,245419613703,15670,3352642,0,37,4013622,0,15,54],
-  [24442709747503,339742471,0,1043007276,4675,4163,0,99273751362,6420,996157,0,68,3487517,0,44,45],
-  [9088974065968,486947359,0,771824140,4905,780,0,189649980458,4369,270357,0,56,3940878,0,21,7],
-  [56205087015950,237505321,0,539956012,564,15618,0,39780166147,15677,1707537,0,47,1380385,0,35,63],
-  [77219385773855,1023418437,0,691418886,7457,17952,0,103617538573,3369,1458450,0,7,393767,0,56,41],
-  [76042635251510,540614465,0,120866064,11821,4913,0,538712847,599056,2560801,0,33,356139803,63,8714,9742],
-  [58321935017515,103817504,0,470091036,11566,8497,0,215070097196,2437389,4142118,0,46,658901547,37,13579,7739],
-  [0xb193d343706,656358954,0,272172555,7462,13069,0,30183595304,2499113,2437439,0,66,1092424739,40,10541,12847],
-  [68346604692527,154285103,70,773793545,2098,13588,0,108130150690,4131374,138307,0,8,84686359,69,6460,13582],
-  [19912543640123,487277070,2340,186986251,15375,6195,0,13439405314,1771531,1851963,34,5,236471568,34,17964,12573],
-  [75978526888489,607535913,5389,540753207,11559,771,0,13322035503,3286333,2895655,32,57,437463317,0,15166,5181],
-  [0x453217333c0b0d,271023345165,16661,210675897399,16698,3163677,0,5708682957356,1910279,419824445,1,22,4400898,67,4912,1347],
-  [0x320c463f131d1a,249460824065,7471,228522594619,14404,458811,0,18799880913152,3479844,235026498,7,32,1142227776,11,1810,10781],
-  [0x2f402f31072010,197739414598,2088,137456193845,605696,1516095,0,66086662112307,4462645,622859827,46,8771,927077380,13,11277,16136],
-  [7885883102859523,38858408449,11790,296925405959,3089715,2230791,57,23253676931376,4590595,824514821,56,1039,67517462,67,15366,5653]]
-
-def table_71_11 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1185048418,
-  71,
-  1,
-  0x85b9663118a57ccfdbed,
-  0x16c5f222f9b234e95f7e,
-  418456717968668,
-  0x64b192799d279785e3ab,
-  1,
-  0x6cfdf370aa1a5aa6f4d1,
-  71,
-  1185048418,
-  0x1c2d390aef65299c0b64aa1129c0709e6,
-  0x165d9bdec480af6f2f81e7120493522b,
-  0x26ea58c49611e81dc011ae1f837ca,
-  0x15e7afd922397e737ad1c76068467ca8e,
-  1185048418,
-  1,
-  0xb575c6648500ee43ab64df0d503a3,
-  0x5b57b260cd3f939a4e756be9f3ef6fae,
-  0x85b9663118a57ccfdbed,
-  0x4f228919b58d7e6e8baf0302ec6a9ae0ee5a01,
-  0xc8d60fc9e9a4a9ebc8b367518993d,
-  0x151d2fcc6dbacadfb6117acc74413302a297fff,
-  1,
-  0xc1562ea95bc6c70106b0e41301b6ec7a67ee3880,
-  418456717968668,
-  0x9cb6f567876134d30f910c416c133aa23b7b00f8f86359198,
-  0xb20108c96650c7e480cfd13f60105d8288b1a6e8bde202d83,
-  0x64b192799d279785e3ab,
-  0x33430f33db72aa4a2aa1927394a4eb76a726280c763f,
-  1185048418,
-  0x16c5f222f9b234e95f7e,
-  0xefd369a4c63258a68fcb20e613b718e175b3845cd997031642fe,
-  0x323f40510f4f53c698c586e59d5df484bd1a028c2c33e,
-  0x6cfdf370aa1a5aa6f4d1,
-  0x152ee496f2f17afe6a6d3ce1f27923904237e9ad86786a578351d,
-  0x1c7a4d2b0f4e0006b7c684b7478a86f1d5bd9ea538d80f4976dc3,
-  71,
-  0x1ee787d314e08f81a217aed8b8071c6c232feada9dee1ee39555b,
-  0x64b192799d279785e3ab,
-  0x1e49a06d87bd9fc324a4559b85d2eae2400b597699bcd69004d0d,
-  0xd16d0c8f3b33c69f053665e9468757beeca29861f6be,
-  0x14dd0f2d0d9592c5fe6de6091577bb314f914ae1a38bb8952151d,
-  0x1c2d390aef65299c0b64aa1129c0709e6,
-  0x7c8337d0c736feb21792b528837b5d62eb753ed3f5a68cc22edccba3203,
-  0xccd2523a5136333494ccb6ebc85f62c663aa3f72a4afc4503cd91,
-  0x165d9bdec480af6f2f81e7120493522b,
-  0x6cfdf370aa1a5aa6f4d1,
-  0x64ccbbecd2e868e74ee954bd527dc7864006896feae0cebb17d50602d12,
-  0x398fa07e4b8e8c226d98f16c8fa516f46fc5f6d05481d3e787fca3,
-  0x5059ac52c9ff92b26fa3d9fd69a356c2d389bbf9b1a46e1de7fa,
-  0x85b9663118a57ccfdbed,
-  0x15e7afd922397e737ad1c76068467ca8e,
-  0x958114c53335d41181f510d16da37d729dd48494b114bfb7f689824da,
-  0x3886e3c81bc967d70df2ad9a1bc5171ad523973e7a32b162960a4297d6b1998e1,
-  1185048418,
-  0x92e68b690c7da3b53e6cbcb8e65b8f502521e53757b85c48fe8e367c20a85137,
-  0x7a37dc5b1e4a0e379e96deb72b03c16bc6c08bb9d3619f2f8904ecd67d97d2531a,
-  0x16c5f222f9b234e95f7e,
-  0x77a22b091554eeb6747b42ce3e89f2b1206e2a1c8eb694767dcafff886a009dafe2cfde036,
-  0x34a508c82ce444fa090aaa543df5a41547dd8923f2161cd08457,
-  0xb575c6648500ee43ab64df0d503a3,
-  0x3163a8b91dbbf3b747e50d913ada8323f178e7d491a6e156c844eda9a074e70f3ffe262269a5090,
-  0x165d9bdec480af6f2f81e7120493522b,
-  0x5b57b260cd3f939a4e756be9f3ef6fae,
-  418456717968668]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_11 : XiongPacked.checks case_71_11 table_71_11 grid_71_11 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_11 (x : ℕ) : caseMatrix case_71_11 x = Grid.eval 71 grid_71_11 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_11 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_11_1 : caseMinor case_71_11 case_71_11.m1 = XiongDet.ofListMod 71 case_71_11.d1 := by
-  apply Grid.minor _ _ matrix_71_11 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_11_2 : caseMinor case_71_11 case_71_11.m2 = XiongDet.ofListMod 71 case_71_11.d2 := by
-  apply Grid.minor _ _ matrix_71_11 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_12.p.Prime := ⟨by decide⟩
-def grid_71_12 : Grid := [
-  [177020543300,15909,0,2047240,0,15,0,3022340,30,18,0,0,17968,0,0,0],
-  [0,0,0,177020543300,15909,2047240,15,0,0,3022340,30,18,0,0,17968,0],
-  [0,0,0,0,0,0,0,177020543300,15909,2047240,0,15,3022340,30,18,17968],
-  [33268903000087,202315033,0,825300998,53,14653,0,22599123218,10529,4269577,0,0,1770300,0,1,12],
-  [67191056571945,286278961,0,1159478552,6451,3602,0,56206036532,9216,4395798,0,23,3616010,0,4,1],
-  [46210427337525,940908803,0,707532339,5176,5701,0,202131910467,9523,272959,0,61,735769,0,50,30],
-  [2216459179815,235408705,0,50346758,6196,14367,0,279542512941,12565,214045,0,59,2372379,0,25,45],
-  [70493567337286,1040851779,0,874194463,16187,12559,0,60367970112,16395,857664,0,4,2439738,0,21,67],
-  [2435601931548,940380432,0,689909265,12866,10013,0,202333236783,7719,3417141,0,46,2836005,0,37,30],
-  [57376554100026,371074852,0,891823683,15360,14131,0,215892303878,4271166,3229197,0,26,553927202,41,781,16137],
-  [41927977804049,557647170,0,926630976,14858,15618,0,56407962658,922672,3345703,0,10,1094912015,9,16413,16953],
-  [42069276299807,671290138,0,68427327,4626,2624,0,129756837429,3551498,76312,0,33,973540413,43,11317,275],
-  [61680733985081,151259669,70,486753807,7456,2623,0,34427308548,4523564,866845,0,70,185089084,61,308,5436],
-  [74930405578523,285749012,11786,1006645256,16657,9477,0,5071111178,1581839,4015678,48,40,54922006,51,10030,9791],
-  [60637339527442,1076824363,7952,168369695,2331,8207,0,48404511032,3866907,1065515,20,25,1160133677,46,11557,5647],
-  [7349214153620012,104189470778,325,26861112125,16131,3946028,0,0xa18260c203f,1454093,991639588,35,38,438838272,49,16437,16396],
-  [0xa3736430b3123,181161768764,526,198377220871,6204,2235951,0,58334869002250,2037288,841752902,70,52,957161244,10,3363,5408],
-  [0x44304521172120,128935147587,14614,116283090992,3031570,1712950,0,52893213800513,1778214,269549888,7,12289,67183105,27,11028,9780],
-  [6819424638547990,69392408900,16154,73385460767,2439744,2077,15,59537241349156,2567458,625230114,34,4356,642125342,56,13599,11299]]
-
-def table_71_12 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1513969963,
-  71,
-  1,
-  0x3305022f1fd49d96bc67,
-  0x1763bf16ed92da2bdf03,
-  536686063205203,
-  0x2c95f664edbf4af66f96,
-  1,
-  0x414e2ab70a533e1a48f8,
-  71,
-  1513969963,
-  0x845f15413396e4a0ca75d338e087e7aa,
-  0xfa86906c226aa83aa16233de1b725469,
-  0x26ee4c0468ef98f956c3c3bbd844d,
-  0x1222be14ae729d9366128c8714856bcfb,
-  1513969963,
-  1,
-  0x4dce1dbc867b41760a02308208c6c,
-  0x1a4a21d83424b0dd0298a2421ea95e10c,
-  0x3305022f1fd49d96bc67,
-  0x5146de0b4e1ae603f236e46792185fc8fe12d6,
-  0x74aaf8ac0ba3259f8038010e88fee,
-  0x8edaff42ac723db1810c926373c3b6fcd1cd11,
-  1,
-  0x6889d39067f0abc6e52fc20ba8f6cc4a60677737,
-  536686063205203,
-  0x531024fb3f8964c7c401222776c940bd5745788e4e09e7ed3,
-  0x7e3e5f6edc0e0cd8e10886a6100e49abdb6ae22ad74993d33,
-  0x2c95f664edbf4af66f96,
-  0x23eb18cc359e4ddfc936a2b92b43529301634f0acbc7d,
-  1513969963,
-  0x1763bf16ed92da2bdf03,
-  0x14f90a43081480604f62b55a7c472b400957bd33ce5c57552943b,
-  0x2999fe94700ab5bc3642142064543ebbd4446ff86d79b,
-  0x414e2ab70a533e1a48f8,
-  0x1614d829eef88e48120c14f19b1f779391a2387437461e7ed85be,
-  0x4b00287ec2d8fe509b82d893b7e03e3eadb52cc41abadd75bda8,
-  71,
-  0x146f7911b8d26315b1a94528a5948f046ddf9302917d0f55c3277,
-  0x2c95f664edbf4af66f96,
-  0x22053d2946c4cb850232d993f95183bf95480594de384963013b0,
-  0x3c4f2e7cd4fbf4b6a7d1d421baaf520a60fbbc57c7fae,
-  0x685832fb761768777cad0107fa9e7db517e7c38b07a8f2d6eec4,
-  0x845f15413396e4a0ca75d338e087e7aa,
-  0x66f84f5d313affb3a733d9b394f8afb1bff23b220cadc797ca563ddde736,
-  0xcce71caf46780965f5bb0470f66f07ab23bcbc75cdc82500bae80,
-  0xfa86906c226aa83aa16233de1b725469,
-  0x414e2ab70a533e1a48f8,
-  0xd3cbf1d7f0e453f1150155ae2933592f1b7b0aa415a8c216d2d5e4d1dff1,
-  0x1776a39c20a680b355c4f01bc9c9ff4ecc8b0d10e3e4f4c4be67b7,
-  0x21321fcbb4ff37bfee881186f995a057dfa6c646970a27ad8d56d,
-  0x3305022f1fd49d96bc67,
-  0x1222be14ae729d9366128c8714856bcfb,
-  0x514d7ce62d20c0ba7c44beebf6dbc83b401c405dea19996d37e8312c1,
-  0xc0b1cf1e4dfdf9797ef92e7c5fca16867010ca05132e341b362ac95627c85cb4,
-  1513969963,
-  0x495b80c372dffa4fa55b783755c4dca579dc324b841b9a0c8334f8b3de28d5d56,
-  0x3f91ffc2d9cecaa54be256c0032c9f5bb6af0a6852154e645572456525ff4b7fff,
-  0x1763bf16ed92da2bdf03,
-  0x8ef4fc0b61e8c3c757ccb24491ce085cf29881b3d8d1c7bd616d824ff36c2fb39f0712a5b4,
-  0x2119a204b470eca80c3b98a33edb03f1df7c7be64272458057a1e,
-  0x4dce1dbc867b41760a02308208c6c,
-  0xf659f163386d546684b3feb67312c34006e0ed3bbd477d82e76dca2771c4c8780935475e3ca06e,
-  0xfa86906c226aa83aa16233de1b725469,
-  0x1a4a21d83424b0dd0298a2421ea95e10c,
-  536686063205203]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_12 : XiongPacked.checks case_71_12 table_71_12 grid_71_12 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_12 (x : ℕ) : caseMatrix case_71_12 x = Grid.eval 71 grid_71_12 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_12 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_12_1 : caseMinor case_71_12 case_71_12.m1 = XiongDet.ofListMod 71 case_71_12.d1 := by
-  apply Grid.minor _ _ matrix_71_12 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_12_2 : caseMinor case_71_12 case_71_12.m2 = XiongDet.ofListMod 71 case_71_12.d2 := by
-  apply Grid.minor _ _ matrix_71_12 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_13.p.Prime := ⟨by decide⟩
-def grid_71_13 : Grid := [
-  [154723891504,2108975,0,3475716,0,46,0,875832645,20,17960,0,0,15163,0,0,0],
-  [0,0,0,154723891504,2108975,3475716,46,0,0,875832645,20,17960,0,0,15163,0],
-  [0,0,0,0,0,0,0,154723891504,2108975,3475716,0,46,875832645,20,17960,15163],
-  [68359354265876,252055359,0,422461470,49,14900,0,219398811408,8513,3606537,0,0,2638599,0,45,61],
-  [38659657241096,926104633,0,1091702544,6441,527,0,193544919333,11842,3287360,0,68,934151,0,59,42],
-  [57239501803844,338111749,0,152777229,4666,10533,0,292800047682,7470,147206,0,66,3877654,0,18,68],
-  [75896938971685,472975151,0,790828599,792,16916,0,43035462674,5666,265999,0,11,2165527,0,16,23],
-  [0xa402d060239,1026899770,0,520830252,14353,11012,0,159471713852,2109,466464,0,16,3487022,0,29,59],
-  [3384653255681,1010311968,0,805323013,12595,8763,0,266724194616,12053,3941906,0,14,2175041,0,49,1],
-  [53914893366318,588841542,0,604644416,2318,9523,0,177235051041,2765121,860942,0,30,252249143,45,3117,15622],
-  [2302488944697,974923565,0,893452308,17702,3648,0,26460958262,3932447,1049389,0,6,1044332085,69,1854,1559],
-  [7826000842555,1059402542,0,1057757224,1550,35,0,224178998843,3614230,207880,0,36,755830294,49,9231,10534],
-  [0xe2e30390b38,254151487,70,605237830,3113,4672,0,116704284989,2371899,1053992,0,11,386609469,68,15627,8196],
-  [9097378278411,605299247,11792,991570976,11840,4871,0,26726108419,4334592,1121074,3,35,993724459,5,8470,2112],
-  [64892980048662,625224759,14618,151587840,13825,14606,0,292477413690,3287602,4395313,67,61,757216305,28,9228,10558],
-  [0x30202f37433a22,288283298842,513,198694878021,14111,3344699,0,32041113430573,1522729,155599904,31,12,389363470,68,17188,10790],
-  [7334004737713198,245857269515,6955,81874267706,10041,81935,0,72722570817831,2952457,1126971904,28,67,690160949,42,17451,14139],
-  [0x2d1f240f144528,60315148358,16142,111974237199,3019333,3806014,0,5793962925856,1259581,1024796442,18,803,756487687,35,12332,14637],
-  [0x3c3a3c2d040124,147089405724,13074,129386942758,2168336,3486005,22,2294221570308,333314,956639758,70,12848,322116397,36,822,10520]]
-
-def table_71_13 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  872951709,
-  71,
-  1,
-  0x72db952633be8afc8af7,
-  0x9918459f3f75c481e23b,
-  309279191600449,
-  0xdc2cdb0e40a3b96ca8f7,
-  1,
-  0x91f60c1407a1ace5ff92,
-  71,
-  872951709,
-  0x126ce75715e875ed418445bd3b703cc42,
-  0x571c9f9f48d321a2bbebaddd9b189335,
-  0x11d046f3ffcf44cc507c0d9fcfa889,
-  0x20de67c2874f0a0fe26893b2865534a1,
-  872951709,
-  1,
-  0x1981e25826c8da837b0aa3398e1961,
-  0x18918c491790943b45ffa93af1efeef74,
-  0x72db952633be8afc8af7,
-  0x213fc4663263a5dd8bc321f7f55fb42fec91a4a,
-  0x1100e9d4fcb229da0dfe364abc6440,
-  0x2f102528bed0db4a78e95dc5ba9ad8fff750aee,
-  1,
-  0x20531d2dde78bc8c365cf49454025af46e1cac52,
-  309279191600449,
-  0x16f9d05056baa5553722450fe8dae717c80a64a07624bce06f,
-  0xc0865310163272f43a07ff29e431184b789e02f676418c624,
-  0xdc2cdb0e40a3b96ca8f7,
-  0xc7a3783da9ca68ee8e4a9cbb5a4a3c359e6193d7917f,
-  872951709,
-  0x9918459f3f75c481e23b,
-  0x1bbf382425e0f4f238997f92e415af724f74fa88cc588d68db151,
-  0x4b385de2164168f517b591016cd4ba3d46d118deb265,
-  0x91f60c1407a1ace5ff92,
-  0x1b6715f451ebda986a513c2bf4fd02e7f9dd992464f65e939f239,
-  0x177c7dbd84ecd2b0b41fdff2a4cb317cf2db6c59fdbace9fdb85a,
-  71,
-  0xb5ae76cb74ae0eccd1ab736534d4308f5f97ec58ef864f32784c,
-  0xdc2cdb0e40a3b96ca8f7,
-  0x298de239c72633b200dca1b89acd827ba80c9d8200bda42b71e2,
-  0x385955a290bd02a5bda95cede93040f850d2abc22e10c,
-  0x13c07a8e7f8c68631c636375c0ad3b01f2139b6708059a02d4133,
-  0x126ce75715e875ed418445bd3b703cc42,
-  0x210a2d2c400150b4ff4b91b68e7d98643f8188b2adff31d0c7d8dd03fdeb,
-  0x5dc1e0e9b3f236f19f1b917174fbbb6b6cd474eb641b90484065fc,
-  0x571c9f9f48d321a2bbebaddd9b189335,
-  0x91f60c1407a1ace5ff92,
-  0xb51102edd120292f8971bbad56a2a9bc2d28d3cb90690ae79ffc3a6d99c0,
-  0x841eecd52762dbe1ed77b4f898dda34687d973e7744ee4c9dfa11c,
-  0x5d6c718da5cd7c31a43efc8258aaabe2db2438780ac0f27bd71d,
-  0x72db952633be8afc8af7,
-  0x20de67c2874f0a0fe26893b2865534a1,
-  0x17a02c0bc8a06464d310bf09df28de61d72d9a318546a3dc15e4292e2,
-  0x3be7b251f5f1b2ca0ee00a9a7eabdd6c5c3495497d6776cbe98b515a47e87013b,
-  872951709,
-  0x13992d6857681d0f61a057000dd5730dfedd402e29064e04e72649ae929b8d30a,
-  0x11b9732908a8eb38fa2115630041a7986eb6cfaffa91592a1d91ac301b94db65059,
-  0x9918459f3f75c481e23b,
-  0x4e0295a9a82c9df67e289a7d2346e766254badb9f14965371a46301813cf9461c6d934eaa7,
-  0x4396ea9c626481d59f515e3758851b0d2d33a16b1dd1a3e7225d,
-  0x1981e25826c8da837b0aa3398e1961,
-  0x270a2b33ad7978cf6b13ce6321481155fa453d351fa02d67009b524da82a87f856041f69f5ae6d0,
-  0x571c9f9f48d321a2bbebaddd9b189335,
-  0x18918c491790943b45ffa93af1efeef74,
-  309279191600449]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_13 : XiongPacked.checks case_71_13 table_71_13 grid_71_13 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_13 (x : ℕ) : caseMatrix case_71_13 x = Grid.eval 71 grid_71_13 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_13 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_13_1 : caseMinor case_71_13 case_71_13.m1 = XiongDet.ofListMod 71 case_71_13.d1 := by
-  apply Grid.minor _ _ matrix_71_13 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_13_2 : caseMinor case_71_13 case_71_13.m2 = XiongDet.ofListMod 71 case_71_13.d2 := by
-  apply Grid.minor _ _ matrix_71_13 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_14.p.Prime := ⟨by decide⟩
-def grid_71_14 : Grid := [
-  [95143930672,4401215,0,1982732,0,42,0,959715609,66,16896,0,0,9018,0,0,0],
-  [0,0,0,95143930672,4401215,1982732,42,0,0,959715609,66,16896,0,0,9018,0],
-  [0,0,0,0,0,0,0,95143930672,4401215,1982732,0,42,959715609,66,16896,9018],
-  [4665025505826,405414945,0,86054196,61,2608,0,56458936636,6467,1970704,0,0,4268553,0,4,30],
-  [40802980407611,271395594,0,373568540,10517,14861,0,240705221891,13626,3739167,0,69,3547418,0,6,24],
-  [67230247554326,892741160,0,840907568,7725,4875,0,35066752809,11289,3094833,0,2,2039853,0,22,21],
-  [146415358218,874001415,0,54083899,3882,9515,0,171983972933,1605,730146,0,1,526917,0,21,59],
-  [49642208044350,34800919,0,169740309,6175,9015,0,31072067363,15142,3348994,0,30,539204,0,2,8],
-  [8900148136713,170530115,0,84482571,4632,3593,0,150713011233,9021,2634561,0,58,4461317,0,52,18],
-  [47451924936761,621418018,0,185080619,12057,8458,0,146467535123,3739136,3811364,0,17,372181772,13,4658,14116],
-  [0xd423a3a253f,890780719,0,303371541,7687,6152,0,301185117444,2297353,2432822,0,46,270351896,20,6696,10241],
-  [35261734134789,204013866,0,654905889,13580,15623,0,275718804523,4208405,2824206,0,27,184549892,61,2341,16140],
-  [76111453490491,977481994,70,356778499,7446,298,0,177253515309,1851925,4013376,0,2,453067272,63,9008,8238],
-  [74991021398072,1076636224,7739,404559394,13881,14112,0,137879501584,4133180,2625581,2,57,1109991982,62,13870,5919],
-  [77155264434961,152442115,8733,1110707745,16929,15679,0,95129648162,3346999,1444404,7,11,772157762,53,14636,11319],
-  [7384543516241665,107496028195,8765,171967780157,1802,3490615,0,57196902499908,3556157,826027566,7,41,621025804,39,13589,14144],
-  [0x460a3b29300336,171950023490,6952,275031737374,5689,1839634,0,75900901009970,2758675,842142516,16,58,506669886,61,12290,3841],
-  [629175010988080,266491869481,6457,275414989067,1984036,3809059,0,4505943286586,1262863,88086834,49,528,423182891,5,16710,6165],
-  [0x2a251f302a0032,227718738177,13082,124957177353,1520925,3220495,42,8920748465190,605724,974790726,41,2849,271133964,54,9020,4159]]
-
-def table_71_14 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  570517436,
-  71,
-  1,
-  0x30c5375ee51f43f2a4f8,
-  0x4f98a207864da3f8db6a,
-  0xb609244329c4,
-  0x18e4d25988e5db5b3333,
-  1,
-  0x7e469adce0d64e903a26,
-  71,
-  570517436,
-  0x15edbcca07cda5952ec91127ba6061820,
-  0x17363e961cf6a2d24b6a2b33deb91867,
-  0x8e969d1e3e0ed8aebb33b5c19ef02,
-  0x1073abe8b2f1aefa67bb78d93685aad20,
-  570517436,
-  1,
-  0x2d5b63e92bffab1ea3238b173cdd5,
-  0x1ad6d37074b2bb1862a7c1e430f50b170,
-  0x30c5375ee51f43f2a4f8,
-  0x114962d3a84654d71c2ce249b095859412fe707,
-  0xe938fe029854b37182e713423b6d4,
-  0x4a6dc20eab4da2873879e7a5c2bf4746ff5a3a,
-  1,
-  0x3535855c37f463ecdfae0cac340ea62223233d5e,
-  0xb609244329c4,
-  0x10f2edcbd686d2ec216e2971ed3fd1dc1835d8b44849ef7fc2,
-  0x16def14069178b42cae23e4ca17a08bba5e1e931eb8bfe5057,
-  0x18e4d25988e5db5b3333,
-  0x35112aa985014f0490f705b59892861082efc5b7e779,
-  570517436,
-  0x4f98a207864da3f8db6a,
-  0x22161b68066a092b6a8ead8916ccb8ea8fdcba420425c18e1e325,
-  0x25bcd5e45f777a7587c2aac010189427c7746bcd897da,
-  0x7e469adce0d64e903a26,
-  0xbf9cd110bc89a760f01984f3fd51a4351e781fa92ec8ee10ab12,
-  0x1bf1b5f7f51aab89f22cf62a0c3ad64bb33025d1d8a078af6dfb,
-  71,
-  0x1b240e97356bea826987ba25da5140ce2b467da691597d0366313,
-  0x18e4d25988e5db5b3333,
-  0x1c36480bc31c53024697f94af1b213f4564a53037ee245518d179,
-  0x3d90ad7092d261d9c854ec1e674d24d3e905d2f2f0f9a,
-  0xb01167448bf4a360384224fb2af7049b725078969dd5bfc09e32,
-  0x15edbcca07cda5952ec91127ba6061820,
-  0x73725c43502097d9569224aa34def8eb54d67f4e95918078b45de585aa5,
-  0x2ee7a615011cebba918a5d70e1782d81ee583ff3a600881f27aef5,
-  0x17363e961cf6a2d24b6a2b33deb91867,
-  0x7e469adce0d64e903a26,
-  0xc07369a85df8770423a617d07b5e4e54287a998af1486d45e6ce7deaf20d,
-  0xcca1d9de12b0c0bd023254b29cb67e98a7049c275ecd2304b9c08,
-  0x60873946ce9c8a18e80a6f2821bed30e83891f666f47302cec70,
-  0x30c5375ee51f43f2a4f8,
-  0x1073abe8b2f1aefa67bb78d93685aad20,
-  0x275e7742f9019002df53ed94742c450e8ac57475c67975566c98fcdb8,
-  0x139332e6413144d668eface212db9ade30e3e0f1c0f45c74eae73728a837d505c,
-  570517436,
-  0x17e91a146dc0fa9531c22735013593eacc7392981c02498581e2aeb3a76e20a69,
-  0xd23bd379c19830602bad921927a50c3175d12ba123bb84d4053e173509838587b6,
-  0x4f98a207864da3f8db6a,
-  0x9144318ffd2c90493fcf6b0fcd4cd00145aadf69d72b9bd5ef5d40ac426c0bb3928a2ee0ad,
-  0x59abe76c7ab9d2d1812cb527229073337b8e4607e65487918d85,
-  0x2d5b63e92bffab1ea3238b173cdd5,
-  0x2b0de0afdbc8349a2bb500c478e7aeedc45dfb99daf128205829af919dedc605c52c3d9e23c599c,
-  0x17363e961cf6a2d24b6a2b33deb91867,
-  0x1ad6d37074b2bb1862a7c1e430f50b170,
-  0xb609244329c4]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_14 : XiongPacked.checks case_71_14 table_71_14 grid_71_14 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_14 (x : ℕ) : caseMatrix case_71_14 x = Grid.eval 71 grid_71_14 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_14 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_14_1 : caseMinor case_71_14 case_71_14.m1 = XiongDet.ofListMod 71 case_71_14.d1 := by
-  apply Grid.minor _ _ matrix_71_14 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_14_2 : caseMinor case_71_14 case_71_14.m2 = XiongDet.ofListMod 71 case_71_14.d2 := by
-  apply Grid.minor _ _ matrix_71_14 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_15.p.Prime := ⟨by decide⟩
-def grid_71_15 : Grid := [
-  [189921302085,2502426,0,4600109,0,53,0,1058810693,59,4885,0,0,5643,0,0,0],
-  [0,0,0,189921302085,2502426,4600109,53,0,0,1058810693,59,4885,0,0,5643,0],
-  [0,0,0,0,0,0,0,189921302085,2502426,4600109,0,53,1058810693,59,4885,5643],
-  [0xd4021021a1b,774063666,0,36186432,43,8477,0,39816412953,12578,1510417,0,0,4404995,0,49,14],
-  [74874165008154,806694469,0,742531629,10759,17951,0,134305940520,14112,3935813,0,21,4144394,0,20,6],
-  [74913293737530,1127425540,0,805322752,13884,314,0,116000699176,11277,1573681,0,27,1714696,0,52,63],
-  [27716163945759,404763429,0,134888242,11568,13373,0,219147672833,8716,666422,0,58,332868,0,2,52],
-  [50771346008132,35595585,0,572794925,13361,6942,0,95312482070,4378,336435,0,26,3096646,0,43,11],
-  [27496549330466,505809470,0,220472353,16412,2868,0,198593621533,7230,591668,0,32,3349029,0,11,31],
-  [18958023343665,120001543,0,656753433,301,4400,0,262681536055,930565,340012,0,59,201660429,39,1858,306],
-  [27603939361024,591729431,0,1040401687,9987,5161,0,228188498229,2572575,3804185,0,37,50607394,36,14087,4665],
-  [31937461040693,856954653,0,604316932,15631,6183,0,99963247621,3213574,400385,0,1,706360370,15,15403,10036],
-  [0xb0c1a414639,137833220,70,842664512,3883,10802,0,39145112132,81163,2441280,0,14,186131751,1,9223,16919],
-  [210842364196,1174677801,7427,405145385,15682,12826,0,245652201532,337975,4264201,50,53,422132509,26,14348,2095],
-  [0xc350a141215,50539331,8993,1128020769,4643,3880,0,163983406357,2759224,998169,53,52,1026631725,51,1606,2845],
-  [7371302267991296,283887343914,9243,245840295710,14879,469776,0,17803681211668,4072717,556741157,18,48,655244087,42,5184,9260],
-  [0xe3c4240381707,176279918123,13335,249933202750,3354,2756362,0,27784547287064,3347988,942476036,26,26,69086019,32,11587,11042],
-  [8490600874850821,116955945238,4901,150360174659,1913904,1062412,0,0xd2b0f3b3531,4341007,222701852,45,12818,775631136,12,525,4628],
-  [0x7421b33080618,185791429430,14129,279424795907,404025,4532753,69,51759541256491,3882025,875701784,38,797,705177912,16,11051,6157]]
-
-def table_71_15 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1444534809,
-  71,
-  1,
-  0xeec38e0166d2d358b437,
-  0x7394b3ea3ebf111c808a,
-  509434983057879,
-  0x44b788a352610ca31599,
-  1,
-  0x3371617bfc341d48057c,
-  71,
-  1444534809,
-  0x17d3ce247008dd1463b14b5005269c9a,
-  0x16f8f28e74bc49d74c4134d7b4b129c9d,
-  0xd5c8433d145ecab1aa7f0d6ad3f68,
-  0xe6efc9a240d04f5e251df63aa4e82052,
-  1444534809,
-  1,
-  0x7b24e4cd075f4b072619130af7959,
-  0x1f62345701ba73a9784dafbe5d976ce22,
-  0xeec38e0166d2d358b437,
-  0x191a16e8926a55dda2e5d3bf07e3a5cd8738546,
-  0x5ac249d797b4a4fe52d73cc984408,
-  0xe2b584eb3f527a65bcc203935aab28e92aad89,
-  1,
-  0x67ad62bb45d189f7227cb575d8785a3f878a9aca,
-  509434983057879,
-  0x15181e9b59e188d0064dbb0f3a2e10549cfb6becaa92029900,
-  0x9ea07a522d2dae1c3433109928d7d69e19662a674e6cf3b24,
-  0x44b788a352610ca31599,
-  0x34b1ba02e8f2d28dc7333a31c60922d076be36dff6d6d,
-  1444534809,
-  0x7394b3ea3ebf111c808a,
-  0x21118bbcd9f8e27be028429314829cb6269b6055446d5d6c8c261,
-  0x2119dd3bec28233a37a163f645c745eb3a7733cf67dd8,
-  0x3371617bfc341d48057c,
-  0x160b824bc369ea23d9e3d561a5b724e58ed14675304c51740bc7a,
-  0x2188b32a916070937cb9bd94f0c571ecd4bed89fb35b5808bc391,
-  71,
-  0x1103eeaf52b95765f6beebb2ee03bf28bd5ff2ed5c8ec803951a6,
-  0x44b788a352610ca31599,
-  0x101a66261687e8c05546bfa7d9cfba052b036907b863ba9841b0,
-  0x47ff63d9a491d397237bc3b5ef6d7b60c363acea36e22,
-  0x1d77529ee3076e4898bcee36231f8c9f68556af6ce0745e85e8c7,
-  0x17d3ce247008dd1463b14b5005269c9a,
-  0x96f10fd173658013925af3bc4f85d6292c180f57b0b2b5c4a480e4990f2a,
-  0x4653086b553caddade9d7e74d80eb45aff94aba8eaced2b8fb7994,
-  0x16f8f28e74bc49d74c4134d7b4b129c9d,
-  0x3371617bfc341d48057c,
-  0xda443d37198c8fb0c7d3340751c88813874ab32bc7be4bc65cb7fb5e4ccb,
-  0x2660b98f05c90f1e77a9e9676e6183dd0cc24c465297c523bef057,
-  0x21d3a812094ebb128aaeae344c29d8f78e22505fd8245ea15ceb4,
-  0xeec38e0166d2d358b437,
-  0xe6efc9a240d04f5e251df63aa4e82052,
-  0x4eb535143d5bf7a1494bc2803c0554b7448c87e46ffc8e5116080a826,
-  0x24b6e83e79575f96c5c7409ced78bf8ed4477201e90560940272127b3848b42cd,
-  1444534809,
-  0xb735db0a8635f575024836f2e09264a9cc9ec4774b9ed0e37a4ba50fb39ec803,
-  0x107fb0497b967113ade50f97c1bd3a88f027abe68a70f9c333934c07ccf7edfe6cc,
-  0x7394b3ea3ebf111c808a,
-  0x382cc74957cc596a99e70cf8b642998558a26abf5d3b9535caa3b109f0010bca9c7122d3b,
-  0x1d359d76cf1212a88eb34be238fcf51982164bd2f2a929aa5055,
-  0x7b24e4cd075f4b072619130af7959,
-  0x16ea2b37f21cddaed2759238a158b0452ea72679b1eca955368ed2f36d32c5d56e0cc6b977572e3,
-  0x16f8f28e74bc49d74c4134d7b4b129c9d,
-  0x1f62345701ba73a9784dafbe5d976ce22,
-  509434983057879]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_15 : XiongPacked.checks case_71_15 table_71_15 grid_71_15 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_15 (x : ℕ) : caseMatrix case_71_15 x = Grid.eval 71 grid_71_15 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_15 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_15_1 : caseMinor case_71_15 case_71_15.m1 = XiongDet.ofListMod 71 case_71_15.d1 := by
-  apply Grid.minor _ _ matrix_71_15 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_15_2 : caseMinor case_71_15 case_71_15.m2 = XiongDet.ofListMod 71 case_71_15.d2 := by
-  apply Grid.minor _ _ matrix_71_15 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_16.p.Prime := ⟨by decide⟩
-def grid_71_16 : Grid := [
-  [69678796097,919588,0,2306840,0,31,0,104935438,6,2855,0,0,17985,0,0,0],
-  [0,0,0,69678796097,919588,2306840,31,0,0,104935438,6,2855,0,0,17985,0],
-  [0,0,0,0,0,0,0,69678796097,919588,2306840,0,31,104935438,6,2855,17985],
-  [28741923776288,520752949,0,756368901,31,5385,0,275649856815,16194,4597541,0,0,2571813,0,36,1],
-  [57436668504321,20590876,0,671502,17450,15624,0,176228205083,17200,2302235,0,23,1118766,0,43,38],
-  [19864411771684,36188197,0,722277640,10022,15391,0,48188753687,13343,4533293,0,56,2172987,0,24,21],
-  [33002782404878,1142305345,0,136845598,16911,13312,0,82614103557,2059,2039607,0,62,1845039,0,44,39],
-  [34175693571127,1025116709,0,239023632,16153,14879,0,68840065585,2091,592658,0,14,138016,0,10,1],
-  [62814752936230,386219330,0,319885359,8712,13337,0,86302462231,5918,3801157,0,47,2966321,0,52,42],
-  [77185076766467,185799171,0,1124222480,4415,9271,0,39730622502,3225098,3752460,0,7,356599083,22,798,56],
-  [36434932732694,774375210,0,573052161,17177,7704,0,275301412887,3556121,4523579,0,6,219164484,0,3077,40],
-  [39875368600107,185473327,0,238227987,6193,2073,0,142171182349,4474408,1653264,0,49,320020480,38,5910,34],
-  [0xa201800041b,105136957,70,37554493,8236,10535,0,301822193667,4330545,1115941,0,31,135206712,33,15920,61],
-  [18902590044980,387923771,821,20648207,17155,1826,0,81944129304,2048564,2824,48,10,1040336433,49,4932,28],
-  [37598311688243,287118089,13355,738932747,1350,14899,0,35167801364,662295,868635,51,19,738328900,45,14633,27],
-  [7050335098181427,263053002007,14135,12953532462,5381,1851668,0,17618862359602,132868,890974511,28,1,237443358,35,522,6442],
-  [8727958353093385,69744595732,2352,223591216922,13862,797991,0,18889403280923,333627,721889323,2,19,52643353,1,10555,7956],
-  [7092035389634593,262076966963,4648,120545353759,202535,3484948,0,17665556947729,2172721,572138758,4,12319,136067596,50,15907,10500],
-  [0x2d223b15381231,172069560847,6469,172959012104,132377,1652256,69,7743929861388,2231591,202059065,24,8251,674438420,24,6683,10295]]
-
-def table_71_16 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  188625087,
-  71,
-  1,
-  0x262b94a268fcdd348a3,
-  0x106d46247b192a8ba8f,
-  63719968414557,
-  0x48068b79f9bb94bd9f8,
-  1,
-  0x17674748ffdbcc56349d,
-  71,
-  188625087,
-  0x4ae90cf6f3f000d916823bc9a9230e8,
-  0x1f3d631938aa1f63c93847c864c92e7,
-  0x69566383393b9f47fa63967f05,
-  0x1428dbd90e077fc208b181207ddff17,
-  188625087,
-  1,
-  0x680d616bd74b489ab767e6259752,
-  0x6683cc0f2be47e53b2c762cce0e4ee1,
-  0x262b94a268fcdd348a3,
-  0x3914d1eb65b63eeaf44e372d24e299e7fa480,
-  0x26ee9f60a4226944560f1ea077d93,
-  0x391552eaf4f4187a04e24d4b91c650e534c04,
-  1,
-  0x10bb290cb9adf306d08f9f0df2b73636919bbd2,
-  63719968414557,
-  0xa1d15e730c13618cc38be8084fa79637c4ff61a5195e4bf54,
-  0xfb8d28965e11d9d44d7c02915315ffd815ce3eb8f43f7d81b,
-  0x48068b79f9bb94bd9f8,
-  0x4616953b95367c9ae0538d582159efe076fa220f163,
-  188625087,
-  0x106d46247b192a8ba8f,
-  0x9f0d34b943c1700664730bf0373f54c8ff0ddae8cbf314623e45,
-  0x2d5974b7d71c4ea7f7cc4b7449b3a7ba569f6adddb1,
-  0x17674748ffdbcc56349d,
-  0x5a453d66680eac857903674bdf181a8ece81350dba086c294b8,
-  0x210b8dd2576d923e7a8562c4d50f81bd1269e38af2788f063276d,
-  71,
-  0x3d6baaa18937b48b1ae678b252b978d8b9e36f6f0354e7bb33d4,
-  0x48068b79f9bb94bd9f8,
-  0x78df669ebf620dcfe31de2ca7ab5d7b1d9356c91bb09c10cecb,
-  0xeaedfb77ec67ea6dafd21686b258a7443478e48808d,
-  0x1c82dad1da340f2dab5aa7b4184bf04ed8a33fec653e3462ad127,
-  0x4ae90cf6f3f000d916823bc9a9230e8,
-  0x2ca7078ee0509bab594fca9eaa4e78a4795f3cf114a2ff08654f80535b2,
-  0x22a6ad73881ffcc1ddd812019f3356fb69c07df8c2bd8148882,
-  0x1f3d631938aa1f63c93847c864c92e7,
-  0x17674748ffdbcc56349d,
-  0x2977afb6189972f213662ae35b010afa7b3a3eb4ea956612c6f743f09f5,
-  0x22a6ae9b962169c494fada6e17c0fe4087563eec85542b10166,
-  0x38e62b9adb51672366c00612465a0fd6dbea217ac0d2c7ec8bd1,
-  0x262b94a268fcdd348a3,
-  0x1428dbd90e077fc208b181207ddff17,
-  0x2ee20729d7b00e11b64d26755d353dff81d12cfd63f7b058ca5ca8,
-  0xfa506c9965e0bed1a2d1799f3029d448bcd94ecccfd6140c10b15b770fba8f0,
-  188625087,
-  0xc38d32458332524cc78b3e61da64d27c06c36ecc0cbb4145b9a3abade482034,
-  0x7a464274f08f62776a3ca963c34c562291a033ea630f4762cc94ea6796a15b2620,
-  0x106d46247b192a8ba8f,
-  0x1151a92a7e89610164fbd40d86203eca7b974e81e9f031435375d8c00c8af7b7768a983f8e,
-  0x147cf337b147839932bb79d44e95281ab905a9837914a67f6393a,
-  0x680d616bd74b489ab767e6259752,
-  0x7479aeb17cc1d24d1f9cb017daee0f41bcf2d06c4dd7c668ab54a9d8785be8fa34732e659acc18,
-  0x1f3d631938aa1f63c93847c864c92e7,
-  0x6683cc0f2be47e53b2c762cce0e4ee1,
-  63719968414557]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_16 : XiongPacked.checks case_71_16 table_71_16 grid_71_16 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_16 (x : ℕ) : caseMatrix case_71_16 x = Grid.eval 71 grid_71_16 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_16 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_16_1 : caseMinor case_71_16 case_71_16.m1 = XiongDet.ofListMod 71 case_71_16.d1 := by
-  apply Grid.minor _ _ matrix_71_16 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_16_2 : caseMinor case_71_16 case_71_16.m2 = XiongDet.ofListMod 71 case_71_16.d2 := by
-  apply Grid.minor _ _ matrix_71_16 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_17.p.Prime := ⟨by decide⟩
-def grid_71_17 : Grid := [
-  [207067816988,3027976,0,1064246,0,61,0,370618128,44,5435,0,0,2095,0,0,0],
-  [0,0,0,207067816988,3027976,1064246,61,0,0,370618128,44,5435,0,0,2095,0],
-  [0,0,0,0,0,0,0,207067816988,3027976,1064246,0,61,370618128,44,5435,2095],
-  [35291763119910,188235297,0,271201346,27,10525,0,287882686212,16198,1459013,0,0,1129011,0,4,31],
-  [17691142461184,252845097,0,1060634923,4670,4672,0,5302321153,9018,1129746,0,36,4403262,0,27,51],
-  [66087535849519,537935146,0,470498868,8233,17416,0,172205286449,10798,2167051,0,64,592450,0,1,36],
-  [51940097731351,1042678043,0,1044136980,13846,16965,0,181044710930,36,926464,0,37,72969,0,66,42],
-  [77107852559363,285754916,0,436419901,6180,16919,0,168078475811,5665,4194627,0,48,1128195,0,30,59],
-  [49616369039145,1077613638,0,756811813,6158,8718,0,39212041760,3131,1061692,0,48,3744318,0,34,44],
-  [17674935354412,789455902,0,927347267,10804,6660,0,77864055566,2173507,1783855,0,67,990782532,18,16935,2088],
-  [63986442578472,893468965,0,338963525,14898,4921,0,266775369494,209972,2559284,0,57,958927419,28,1541,8482],
-  [24421808350534,403980580,0,320684560,17217,14877,0,288505532173,4333852,4339753,0,7,791350832,24,15627,4117],
-  [70485213194555,805446424,70,319432752,15640,6443,0,300664826941,1805,3092535,0,28,2374724,64,65,29],
-  [0xb030f12320c,1111699762,13630,1008601623,17179,10292,0,43423302410,143377,3089173,35,20,70195735,34,12585,5419],
-  [45252329675288,723845122,3370,338824982,15135,13597,0,172387402782,2037273,527930,26,20,238488322,61,16647,9754],
-  [0x8152a360f2520,176315040789,14124,193980011304,6971,605987,0,76064712175369,4458784,186791216,39,57,118169870,31,7238,15125],
-  [7663786198772511,99339731490,16168,5472928768,1056,3745605,0,0xb1e3d42230f,2301507,775503884,55,12,623969551,34,13377,16191],
-  [0x3744243810211c,257917070868,15417,69779014661,3475206,403226,0,4476333013799,4338234,1042624290,49,8987,587537476,64,2306,4422],
-  [0x46022e40370f2a,292194487854,1849,301655658300,1779001,4275238,10,0xe2b29311c2f,1180462,167909167,41,13826,120008223,55,1583,17221]]
-
-def table_71_17 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1619557243,
-  71,
-  1,
-  0x35d88974ae588dcfb2bf,
-  0xf5784c5d1f3717ad27a4,
-  573086390612613,
-  0xa78db5d1e283386206a8,
-  1,
-  0x8d5e5cdae9b273a90822,
-  71,
-  1619557243,
-  0x25715940d84f8d48d6151467acb5d1b1,
-  0x50b18da8916f1a6b01a7472b881d759e,
-  0x1c57c7e5e449ee5ed965a1891d1f48,
-  0x181ddcb41249630d0555ee59f8c634694,
-  1619557243,
-  1,
-  0x136f110d77f0a10d1d37560f5cb4c6,
-  0x20e21730ac2f5992690373b8a58f340b8,
-  0x35d88974ae588dcfb2bf,
-  0x354fb5747bd763d04a6bafbc5aea1a59b497828,
-  0x10329e64e133a7d836ec873efa50ac,
-  0x23a27a2ab8c2d5aad072d41eabd7b03cb388649,
-  1,
-  0xa7472033c76870f4e3ed8b0e7e2f596b4875aecd,
-  573086390612613,
-  0x1367d5ec2033e91b82e061f7049e76f2f6f491fe42a0bf0161,
-  0x44f3b42572096bb6386cb7895173747624c6e6446397a618f,
-  0xa78db5d1e283386206a8,
-  0xb8f481150254c12ce9d7396bf199323a518390219b76,
-  1619557243,
-  0xf5784c5d1f3717ad27a4,
-  0x6a72e5064b59f5f1068e26262dcde149f61a226e74b0df1fafda,
-  0x375188fc15a5b780dd93e36a68a29c6228cee5fe60f76,
-  0x8d5e5cdae9b273a90822,
-  0xa96e1855b3481972d35abfdd418163f58864b296f2bded09020d,
-  0x22108c4ab977e6507c5a7ffd9f0ef47e911bb222c4389fe3d7837,
-  71,
-  0x205f7aabce2948ea40f05ee349815bb108d89de14f7264c444b52,
-  0xa78db5d1e283386206a8,
-  0x3f1159849c646b4caec2087a50909640a4400a9551edddc21cb0,
-  0x4b6d4f99e2e535cd23a93c11a1e59302759ea9e4cb898,
-  0x1d7edb15f24338d65f9498806f9acba7c59f6a6ec214ffdeaf8b3,
-  0x25715940d84f8d48d6151467acb5d1b1,
-  0x212b1d767f41d969d5bd8055bed1c01bc1bb73e79a16ed8bc4116709296f,
-  0x952cfd00779a37a9098ae1cbcee40674298aca2848589ead727e50,
-  0x50b18da8916f1a6b01a7472b881d759e,
-  0x8d5e5cdae9b273a90822,
-  0xbb90f966203fbb1de6f8da8585ceb2520124b91bd846cc20039f1a9068b7,
-  0x642788204ea6f4815371366583ba7f07d096944a73b192c1d2093d,
-  0x146524d53f60a73c5d1a28bdd7f6d68e99fe8231d71abae3011ca,
-  0x35d88974ae588dcfb2bf,
-  0x181ddcb41249630d0555ee59f8c634694,
-  0x80888109621ccbffe6ebbcc9edf80471c3132949792811c22fef89eaf,
-  0x348e34bad01241d417ce1af3020679538799315782153fde9bba4cc5e1a6841a2,
-  1619557243,
-  0x368d84183b61baf105fa64f4b195bbc37a6436fceb0fd3e016a85242381671a9a,
-  0xef95b5721c839648c9b04741a4c9bc37ce16f0882b9548e795703ecff42a25a583,
-  0xf5784c5d1f3717ad27a4,
-  0x8eea12117396ae1041a70e0da86064e38e20a209e14c35e7c11152ab21d827c9005eded3ff,
-  0x113ccc9041b7a7e8e350d5212cc199709365e9674c4c5a4c795ba,
-  0x136f110d77f0a10d1d37560f5cb4c6,
-  0x2a2f7dc17ac7dfcc107dac1427a5641cf9728d32bc13850757e872b49116283c923a0e5814afeb,
-  0x50b18da8916f1a6b01a7472b881d759e,
-  0x20e21730ac2f5992690373b8a58f340b8,
-  573086390612613]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_17 : XiongPacked.checks case_71_17 table_71_17 grid_71_17 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_17 (x : ℕ) : caseMatrix case_71_17 x = Grid.eval 71 grid_71_17 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_17 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_17_1 : caseMinor case_71_17 case_71_17.m1 = XiongDet.ofListMod 71 case_71_17.d1 := by
-  apply Grid.minor _ _ matrix_71_17 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_17_2 : caseMinor case_71_17 case_71_17.m2 = XiongDet.ofListMod 71 case_71_17.d2 := by
-  apply Grid.minor _ _ matrix_71_17 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_18.p.Prime := ⟨by decide⟩
-def grid_71_18 : Grid := [
-  [167960449067,2629891,0,4470853,0,69,0,151665431,1,5683,0,0,5404,0,0,0],
-  [0,0,0,167960449067,2629891,4470853,69,0,0,151665431,1,5683,0,0,5404,0],
-  [0,0,0,0,0,0,0,167960449067,2629891,4470853,0,69,151665431,1,5683,5404],
-  [40768081887754,339805195,0,288888359,66,8761,0,171953701433,8709,725521,0,0,2765828,0,60,26],
-  [34312629863443,537410094,0,323236361,16163,6981,0,275836382278,5446,1969703,0,24,984856,0,35,11],
-  [62746218791713,406525495,0,908922690,8228,5159,0,207303816218,8479,4137256,0,46,3938881,0,60,23],
-  [66263880379952,739061788,0,136321081,2075,1043,0,73435781150,13320,1710596,0,47,342786,0,54,44],
-  [42078298113331,68631337,0,960825149,13590,16421,0,35116484373,17718,1509148,0,54,3812149,0,20,67],
-  [44027810884671,101323577,0,672339014,543,9216,0,52682693896,9754,3753482,0,65,3676729,0,61,22],
-  [0xd3f383d2333,638715718,0,942747689,14354,6199,0,270784672791,1589311,1313077,0,42,806431521,37,17932,17947],
-  [33055095600966,338313999,0,675167498,9534,9539,0,82060064560,1066270,4333351,0,27,540546053,37,5925,5925],
-  [21084599422749,319243309,0,923287356,14389,2862,0,188980206133,592671,3225378,0,43,303837239,3,11306,11328],
-  [34196987117894,1057796,70,456071490,12320,6174,0,172487541014,2501895,3022880,0,8,87566365,67,7220,7201],
-  [27660263571782,958662710,2080,372128801,15671,12569,0,271408383240,1127184,787207,47,23,34279209,11,17442,17412],
-  [63776288549167,590428690,4160,738338861,5431,7173,0,150878954535,4134691,4403505,23,52,1042550555,55,12586,12585],
-  [0x39082a3c36042a,18338949948,5907,167708407610,11543,2305343,0,9097112404245,3818773,992363545,2,35,790957620,9,4677,13839],
-  [0xe101f05133b1b,287764396042,524,138147341094,1825,2371610,0,69299818281520,2692883,205535024,65,30,856175109,19,12292,3086],
-  [0xb432a0f0f19,221126913,1284,34829649184,530443,2769201,0,164218609415,2041884,271587648,56,12099,709243146,42,14094,1301],
-  [9628698892961549,219547902273,12338,60149805118,2097191,4209964,69,34227067425332,2230321,890316851,70,11822,739785275,0,17933,14647]]
-
-def table_71_18 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1803522149,
-  71,
-  1,
-  0xa5a1858b48f8e7f30dce,
-  0xa92bd6e980af2dfbc004,
-  636782903524609,
-  0xa91b39b19493425d3cb4,
-  1,
-  0xa21fb01c837fcb803f7b,
-  71,
-  1803522149,
-  0xc48842683d738bfa2ecd97d889df7f79,
-  0x22fb96c7a19e427f1ea2aa8578fc129e3,
-  0x136fbebe6a08cca0a5ba6f18399b76,
-  0x177a8623c98d5ca182455848bd37058d2,
-  1803522149,
-  1,
-  0x136fb974d5bc06c29c2db128566976,
-  0x22278d47a1018742c2d412fb485302edd,
-  0xa5a1858b48f8e7f30dce,
-  0x24bd9a3362506b86293afd2c473038e57840729,
-  0x12a06c21aa213072f6ea1208c9f957,
-  0x23f8ccc01074e6fe2d0403641791ab992ad4f6e,
-  1,
-  0xa30957d1f8ec3bc5aaaf57241c331ee864da949f,
-  636782903524609,
-  0x126686c06ec1690fc3bf7672edb17a166459eeb2b408ca8f40,
-  0x1b504536a3be760e3388aeb05d31a3183907619a2a45d2f1f3,
-  0xa91b39b19493425d3cb4,
-  0x503da72160536b783ac4b855ab3424d72340d59bdced9,
-  1803522149,
-  0xa92bd6e980af2dfbc004,
-  0x17326e74f4fbfe55298aa7bca452b013271b7f64f54665ed1a2c3,
-  0x35da7b87a6ae62020cb163f3ca9a225e1fcaec07b49ec,
-  0xa21fb01c837fcb803f7b,
-  0xb88bb13a2e98b696ffba4304a05941164315b1ca0d8753e0f3b2,
-  0x341426277456e81177ab080389bce637a96939563fe031380abf,
-  71,
-  0x19106e7a9b08100c1a665f152d6f3bfb106968132d7654840830c,
-  0xa91b39b19493425d3cb4,
-  0xb830517dc0469635f959b94933d59ef63a785e136e8c6a05b982,
-  0x4e5750373f701bb553e596aa89dbf3abef4f7c2f3a805,
-  0x147058c4e826b278e380f7ed9aa0f1090b42cb85453feaef9bde2,
-  0xc48842683d738bfa2ecd97d889df7f79,
-  0xe36003bf734b0f70f1415d2c06869f65700054caeb772236a48bb0c9e1cb,
-  0x664c971438d6d9b467140ae4e6ed5d595ccf18cddb18f0ade90d73,
-  0x22fb96c7a19e427f1ea2aa8578fc129e3,
-  0xa21fb01c837fcb803f7b,
-  0x51f9a6d36b175cc2578255ce9e64ec24fc22e0e592139562b1e66e2bb71d,
-  0x642afe79d780b5f5ece7c344f9f599209881668567fc191cbb4756,
-  0xb854aad0e89c3fc4131390f2f99ffb539cbd7aebd526f8357538,
-  0xa5a1858b48f8e7f30dce,
-  0x177a8623c98d5ca182455848bd37058d2,
-  0x7de6a2af25ec0123eb476d104704569a4d5987c7a6bfd21e9ac8f1e77,
-  0x4dc7dc6cf44af9d7f81e85140a452dcbd304bfd8e7248bb42753643a5a8049acc,
-  1803522149,
-  0x4b10a2e1f1dec51a459cf4cf990323443defb924f382ec091d36425d8bba10ba6,
-  0xe5c4a417ad762e5d6f121f807324f0d8ae28f31890c748a833e579f572d6455f3a,
-  0xa92bd6e980af2dfbc004,
-  0x43c7ef34444d50b59d00f38e9eb38f3ebcbfe51e5ad52a862c55523996a071ad27945e3fc2,
-  0xc083ebf1f06a964b88a285c13539ccd1e20b39ea9357bb86fd2c,
-  0x136fb974d5bc06c29c2db128566976,
-  0x23a3c5e4b600ab4b0d71d1df1e8b744ee083874124dd3865dacd94e2e3120ece704f3667c8294cc,
-  0x22fb96c7a19e427f1ea2aa8578fc129e3,
-  0x22278d47a1018742c2d412fb485302edd,
-  636782903524609]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_18 : XiongPacked.checks case_71_18 table_71_18 grid_71_18 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_18 (x : ℕ) : caseMatrix case_71_18 x = Grid.eval 71 grid_71_18 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_18 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_18_1 : caseMinor case_71_18 case_71_18.m1 = XiongDet.ofListMod 71 case_71_18.d1 := by
-  apply Grid.minor _ _ matrix_71_18 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_18_2 : caseMinor case_71_18 case_71_18.m2 = XiongDet.ofListMod 71 case_71_18.d2 := by
-  apply Grid.minor _ _ matrix_71_18 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_19.p.Prime := ⟨by decide⟩
-def grid_71_19 : Grid := [
-  [17535878680,2302468,0,2040636,0,25,0,557976363,22,2061,0,0,4150,0,0,0],
-  [0,0,0,17535878680,2302468,2040636,25,0,0,557976363,22,2061,0,0,4150,0],
-  [0,0,0,0,0,0,0,17535878680,2302468,2040636,0,25,557976363,22,2061,4150],
-  [0xb0b3e140d02,924137480,0,875366169,24,10036,0,267314135327,2068,2819637,0,0,1901089,0,15,45],
-  [0xd0b1607072b,822479666,0,809505084,5676,17477,0,138380708384,13862,2359816,0,3,3211526,0,12,53],
-  [0xc461d3a2508,707800380,0,1010251291,13875,2615,0,293016383489,2109,1581336,0,59,471812,0,32,5],
-  [17889545699651,1124547877,0,807747141,6982,5411,0,219749943573,6929,3749400,0,65,1452339,0,13,44],
-  [0xa00140b1a22,1043019554,0,574960417,3866,8219,0,111989763119,4118,405021,0,44,923444,0,19,37],
-  [60491413919508,67124487,0,1144989196,10768,6717,0,86638007071,5895,270903,0,38,1572873,0,39,43],
-  [53069005654310,238617919,0,272508696,15170,11318,0,116334211590,3677967,4339494,0,59,1127949613,42,6969,3363],
-  [76983852799489,490549049,0,321786176,5431,65,0,245233426221,70470,3294518,0,46,85536282,36,14101,9508],
-  [25306838280999,721831229,0,235679550,11068,1325,0,224431456293,4470848,3869254,0,69,942157891,35,12341,7969],
-  [24482139801392,809764366,70,303775501,9742,10271,0,151368108335,661257,2176555,0,14,841353003,25,13586,3855],
-  [71744243515145,151011883,12602,859965195,15132,13633,0,108196798018,4598570,3867690,68,47,807222554,1,7981,14624],
-  [23343721760040,655038990,8198,152769339,9477,14918,0,39414270503,3804481,2760773,56,63,977027139,20,17976,15402],
-  [0x331b2136221129,133583815945,17164,236760275518,12053,1573437,0,0xd11220d2900,3803424,18560010,64,25,907089216,47,12048,10005],
-  [0xc4215161b3800,103434497801,17950,163397441335,16919,919566,0,53880836135220,3939129,707866889,16,29,975583502,5,7450,13324],
-  [8201403647861303,249931242032,3605,73383810324,3215914,1906990,0,6623531699518,3556108,453838914,60,17467,641931028,20,17157,16961],
-  [853504608895779,189938677261,15368,125194285606,3220775,3745569,4,7735791129108,4203047,640950579,29,17415,775766559,1,7943,5663]]
-
-def table_71_19 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1599155643,
-  71,
-  1,
-  0x876572d256c42bd9d3c1,
-  0x50b16ce647e2e8015173,
-  564016529617353,
-  0x86bdd7be9e44f4d57d5a,
-  1,
-  0x757a9ddd86fbbd50ea2d,
-  71,
-  1599155643,
-  0x185088f75d5d722f174aa92828434296d,
-  0x5a63b988f87234aebe00a6587668ffec,
-  0x9500bfe80f10ac49d4f1852ba653f,
-  0x16b7bd42ee1f7493d84a0fb4c7e283cd3,
-  1599155643,
-  1,
-  0xf637b1ee2eeed197c4453fc107d50,
-  0x8037e7d398f9cb5b049755171916138e,
-  0x876572d256c42bd9d3c1,
-  0x118663407103b6696575ff7a95b8ca09e689947,
-  0xd5d5173fad48afe54c3a61e0f8821,
-  0x1c822c226c68095785b6d522990a86bf7612b31,
-  1,
-  0x92f15f53eac22ef49bdb7a2e62d1481b2e213eaf,
-  564016529617353,
-  0x40b0915d87091245996d8521f339e82fe34eeef227a0233b8,
-  0x74b1cbfaaceb9cd854c26e9f7e6e9bd91fac8958105156dd7,
-  0x86bdd7be9e44f4d57d5a,
-  0xcf5d0b0ddd84f660083589a2811157e06be0dc998ee4,
-  1599155643,
-  0x50b16ce647e2e8015173,
-  0x10138e434dcf604c91b3b7fe6dbb902676bae563896f6997f1ad7,
-  0x341d55c786d222b3231a899220dcd2597fcb8a3ac00b5,
-  0x757a9ddd86fbbd50ea2d,
-  0x6957745a186065871c6bcc3f326d06da7654ff3daaf6da8af5a5,
-  0x153c3a054387f826c4a8b2786bc5cf50bd693ae2c46b50f595505,
-  71,
-  0xd58a4bcab5aed0067c503839411753665146f30a6a306a8c32e2,
-  0x86bdd7be9e44f4d57d5a,
-  0x31d7e573e55b11c76493dc5fe86e35b27f199ac0b77dab05e576,
-  0x125eb1d4143219be51c4834c62e45e658edc8572e5412,
-  0x9e9373aa3d24bc72b0f8416d94d3bf038d8b883faf353bf29103,
-  0x185088f75d5d722f174aa92828434296d,
-  0x2600d50c63c94dc557842772380b7b1a2bc08bc96eedae7cc854638f438d,
-  0x3103d5a1a62852bcd4f44418f1c3376052dc6e3966c5693b433d79,
-  0x5a63b988f87234aebe00a6587668ffec,
-  0x757a9ddd86fbbd50ea2d,
-  0xb585759321ab2231ee8f4ca3dceb2f7d1aaecfba1886c3a866df613a65a8,
-  0x4edcfc48f295d772eb17ead60fd88e43c536e949cf47eacc151bd3,
-  0x66aea7cea333c5fbac0912bd113c90b3c7c53497d606a4acf341,
-  0x876572d256c42bd9d3c1,
-  0x16b7bd42ee1f7493d84a0fb4c7e283cd3,
-  0x70cbcec490b3dcff2a70702975fefc355f0ce5a7dafc512445c9d385f,
-  0x432708ec08e87ca0df0f8caf61ad5d469ab057b442e2edbc3d92c73a56b4b046a,
-  1599155643,
-  0x2fd55df96611f6973259338532eac8395d022ea13bf2fc7d2ccc1a1fdf770c53b,
-  0x30e8a858120fffe9cc891bcde9322380b812d1ddce02e2b3a13af86162a0289faa,
-  0x50b16ce647e2e8015173,
-  0x515becd3f7a314f6751399ca17d050518408e3f422102307fc04092d8eaec97c5d6585b98d,
-  0x1c1177588df5da651a9f7c5274d5c98d485eafe9e660108f17015,
-  0xf637b1ee2eeed197c4453fc107d50,
-  0x5a1b0dea537ffdbb319c25badc646ce3308237ff94543a8cdcd81687f7c8325fe7ef63b861ed75,
-  0x5a63b988f87234aebe00a6587668ffec,
-  0x8037e7d398f9cb5b049755171916138e,
-  564016529617353]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_19 : XiongPacked.checks case_71_19 table_71_19 grid_71_19 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_19 (x : ℕ) : caseMatrix case_71_19 x = Grid.eval 71 grid_71_19 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_19 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_19_1 : caseMinor case_71_19 case_71_19.m1 = XiongDet.ofListMod 71 case_71_19.d1 := by
-  apply Grid.minor _ _ matrix_71_19 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_19_2 : caseMinor case_71_19 case_71_19.m2 = XiongDet.ofListMod 71 case_71_19.d2 := by
-  apply Grid.minor _ _ matrix_71_19 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_20.p.Prime := ⟨by decide⟩
-def grid_71_20 : Grid := [
-  [808992582,4399145,0,2501178,0,2,0,54215697,24,13106,0,0,1852,0,0,0],
-  [0,0,0,808992582,4399145,2501178,2,0,0,54215697,24,13106,0,0,1852,0],
-  [0,0,0,0,0,0,0,808992582,4399145,2501178,0,2,54215697,24,13106,1852],
-  [40790264252709,557989140,0,1158432313,17,2607,0,275097658399,786,1522477,0,0,266310,0,54,0],
-  [36452075384348,1145118003,0,423762246,4135,4647,0,86624114456,1822,2898733,0,9,1640237,0,7,9],
-  [48555077611811,940653856,0,169943596,17983,2611,0,125463903279,17704,3289345,0,66,4333370,0,45,61],
-  [59443053869363,990909975,0,1093614356,12549,6919,0,39611470890,7489,4131901,0,32,4602891,0,11,67],
-  [60610798822186,1160317227,0,943202877,5633,14130,0,159636727824,6168,605750,0,39,398134,0,36,49],
-  [33084687065864,336934690,0,573254188,9228,12098,0,241378083599,1312,139034,0,38,4261401,0,40,12],
-  [34300317992710,607061298,0,1074797068,5165,1564,0,245216781825,3880490,3685654,0,28,151134755,59,2867,6162],
-  [0xb13391e1605,305990930,0,302332450,11294,3105,0,275552274242,3220738,72501,0,49,874973990,19,8240,11299],
-  [67152319156496,506004019,0,473628694,16392,15158,0,176282352439,1515539,2437424,0,3,606339092,47,11268,6460],
-  [0xd22213a3e21,221916485,70,403260197,7732,3620,0,146918092356,200988,4002325,0,22,858210373,33,3893,16642],
-  [74913947126021,841106203,14127,688400425,7429,529,0,8643944005,2500666,3671065,62,58,270480945,30,15114,4934],
-  [42972137723423,706488099,3090,570887686,17704,16397,0,194281020712,1391368,1456180,60,36,219033378,11,2060,2829],
-  [4790792098562337,121369725476,5133,85918682115,17218,1708585,0,55173203695370,2036240,1161827653,29,46,623978498,70,4907,5928],
-  [0x2a34030b320b04,279913628469,13324,68773742369,4888,2298900,0,44105220763927,3347458,691544607,47,12,189136948,58,13829,13827],
-  [0x4033040a0f070c,5336077631,1328,197637573394,3606849,2631728,0,18889419265329,721693,289220880,25,15918,18881070,1,3094,11021],
-  [0x3c1a1614222712,60669824023,800,163527526930,1709637,537878,13,27690075762950,1245956,253957678,29,15171,505954311,56,2866,3906]]
-
-def table_71_20 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1569446110,
-  71,
-  1,
-  0x723d558c82fb112539b2,
-  0x53f1324e6eeddcdfc84b,
-  554899758499430,
-  0x41b402b3cd24bd704729,
-  1,
-  0x51ed22bd67e2402aa098,
-  71,
-  1569446110,
-  0x9b0ac842133ccf3bc1642a587e739890,
-  0x203e8590b4f6cbedc04a73591ceea4efe,
-  0x9b79af0516aa5b2422d649084b747,
-  0xa1b80ed1c6e14d142a19f716dc234ac5,
-  1569446110,
-  1,
-  0x74ad9a853f152200aa196ce75a4d5,
-  0x1dccdbae19a2dba3136575f62414d339,
-  0x723d558c82fb112539b2,
-  0x123b077c7815f80ac1ed6386c3c6af8db796fc0,
-  0x9508f970fc51760737de94f249d0e,
-  0xd83cc8c3e9e684c51613b6430881c269c139c9,
-  1,
-  0x74983265aff38e459b971107713de6608e3cbd2f,
-  554899758499430,
-  0xa68010242f66516d9566af05373d50ca588541cd325680b91,
-  0x2e77c66f25c72f3aa1812ad25dd1da137fc201b919df97a61,
-  0x41b402b3cd24bd704729,
-  0x49f6403d2c438af4c0a1632fd67605bd8d1c34c2824cc,
-  1569446110,
-  0x53f1324e6eeddcdfc84b,
-  0x19b409f99a281a10c999ccc35732067356180d825b472933d377c,
-  0x172efd09c98c28db5a9f8569e907132d505408122c879,
-  0x51ed22bd67e2402aa098,
-  0x111a397d4e51ca2e062653410554e424dcef59cae8ede7409d51a,
-  0xfcc5b00c4bd831cb2f5b0350125bf238ba0080edf367e64345e,
-  71,
-  0xec8d96f8f09828afb66ce891cdce6a61068bdfb523208ec0b4fb,
-  0x41b402b3cd24bd704729,
-  0x15777792552d56149d06829b084c9fae95df55be23e5f9cfddea1,
-  0x444391e37481016cc8eb64a1069355106a5805ac626b,
-  0x1d1defacfef4dd97b4d99696e082ca2aad40028d682190d675dcd,
-  0x9b0ac842133ccf3bc1642a587e739890,
-  0xd122dd9527b8e39c9d2e0f366b9ab00e4d07384e2c312df32d632836c34d,
-  0x3324e35beb343b6a16efdbd7136108de9ec911f1c48847015a5f00,
-  0x203e8590b4f6cbedc04a73591ceea4efe,
-  0x51ed22bd67e2402aa098,
-  0x2bde31d0c4550fd81f6854a248d80965808e7ac331f340a469cba9b0fb5f,
-  0x2440364457c41c911132126bb32bb78db964686f27338dbbe4129b,
-  0x102cc22031ad0ec9849bc1658eb1f8f8a6cee5b1360181f1865d4,
-  0x723d558c82fb112539b2,
-  0xa1b80ed1c6e14d142a19f716dc234ac5,
-  0x593118f72e8bc896f5ef36a3674212b027e1849d7268e5727e01b8139,
-  0x62a390c5969e0628a3b391ba8acd5a6c4b1d7a212ccf0a73c889255609c71d91,
-  1569446110,
-  0x407bb52e963b5db7475e7014b2e7719c0d977a38f1ad619862af31a147a1d5bf8,
-  0x7f253c9e9efb7bd30947fbc70fbee24f0f146a67d350a4c7ae484ff75a0e1214df,
-  0x53f1324e6eeddcdfc84b,
-  0x176bbc790c57bd2b0d3a420d43e227faf77a09798c151fadd0040d6165b5e21a67bd0da918,
-  0x1a5935e501e0cfa77f0d68cc12f359625faca8e88915d8fabc4d7,
-  0x74ad9a853f152200aa196ce75a4d5,
-  0xd8c9ed2f25cae7843a6537d04d2797dbb7673abb4ff07fabce4876699eaadf4b69e08ce4e022c,
-  0x203e8590b4f6cbedc04a73591ceea4efe,
-  0x1dccdbae19a2dba3136575f62414d339,
-  554899758499430]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_20 : XiongPacked.checks case_71_20 table_71_20 grid_71_20 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_20 (x : ℕ) : caseMatrix case_71_20 x = Grid.eval 71 grid_71_20 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_20 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_20_1 : caseMinor case_71_20 case_71_20.m1 = XiongDet.ofListMod 71 case_71_20.d1 := by
-  apply Grid.minor _ _ matrix_71_20 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_20_2 : caseMinor case_71_20 case_71_20.m2 = XiongDet.ofListMod 71 case_71_20.d2 := by
-  apply Grid.minor _ _ matrix_71_20 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_21.p.Prime := ⟨by decide⟩
-def grid_71_21 : Grid := [
-  [125008364557,2438682,0,4601664,0,62,0,1044255746,5,2571,0,0,1038,0,0,0],
-  [0,0,0,125008364557,2438682,4601664,62,0,0,1044255746,5,2571,0,0,1038,0],
-  [0,0,0,0,0,0,0,125008364557,2438682,4601664,0,62,1044255746,5,2571,1038],
-  [54173382279215,1007493920,0,721620504,67,10307,0,284157609486,13614,2960923,0,0,598066,0,15,25],
-  [48525063304495,1175262218,0,656616253,11014,7230,0,26190616097,11272,2832390,0,50,1247769,0,37,7],
-  [17657635934759,254414869,0,856761872,2600,6931,0,223626669849,1556,2621736,0,43,2690851,0,66,28],
-  [77047922829374,539233829,0,320611106,5378,3122,0,90364527891,1548,2633785,0,69,274750,0,15,42],
-  [0xb34221b3621,369433616,0,1043202579,2370,11590,0,43101533706,9492,4523265,0,60,17433,0,18,12],
-  [22050885941828,538779906,0,555353126,9728,4902,0,90548547336,7184,606482,0,64,2097712,0,66,66],
-  [18855043211296,1057170717,0,807670551,4668,16947,0,283770886697,1653307,1583888,0,27,1059204396,28,325,9285],
-  [18851135175485,822094337,0,1125521171,13850,3858,0,275852628273,3548461,3018006,0,64,523703358,14,1295,9738],
-  [38741028839977,788937995,0,402656320,2622,8960,0,39059538462,540971,2573101,0,45,388304391,56,1558,828],
-  [56139838598680,637796618,70,605297681,6694,14081,0,240652459023,1588269,2628101,0,40,1159337994,31,4663,2339],
-  [44200634760245,119611191,7202,1077739550,14146,6688,0,120782341443,2498314,2303517,21,35,704975124,49,12323,6183],
-  [26406247729215,725954845,11529,573900058,11811,17698,0,120630420783,4604991,1121820,16,22,319232554,31,10794,5423],
-  [9589068994451004,271358698301,2881,129606489350,11324,4004662,0,53026354829340,475171,1091903744,26,29,706024233,26,5395,3879],
-  [0x40136320d2d2d,193861789765,7722,267329806644,322,207119,0,0xe2d340c1e43,328988,269764118,58,41,405157912,49,17683,14848],
-  [5630806232006962,51858838572,6196,297328122397,1843774,2361926,0,77061027922208,2632251,909510446,18,5436,369376771,56,16903,1055],
-  [0x3d093604100b1e,26913277500,5154,112240248093,3671103,2297119,67,38629859333922,2360337,990518576,33,10764,524230954,39,16433,12860]]
-
-def table_71_21 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1323564885,
-  71,
-  1,
-  0xa0e775bd1db726e9cb60,
-  0xdda636c51971500856be,
-  472957074322935,
-  0x678bda9ed7c5a3a399e1,
-  1,
-  0x3f1bd70bb6bdf2d447f5,
-  71,
-  1323564885,
-  0x1828375b9879d192df60ab8c3b1c68804,
-  0x19442ebc17356ac7020b0f5506b379547,
-  0x19828040286cf8230e2fd5732fb64a,
-  0x65a74de64a15637f5bdee53bfaafb402,
-  1323564885,
-  1,
-  0xbbebc0aa4d89536998313cf422fa9,
-  0x1d17601df1465501c22bf230db6878,
-  0xa0e775bd1db726e9cb60,
-  0x30234c2aae5f1fd281301e5c13b09ecb1e7bfd6,
-  0x749c2b45d09b9d48e0126d822631d,
-  0x15bbc86fb0d877fa9c643abdbde452e054a5211,
-  1,
-  0x7f838d22544ebb948ce06624b53a073f788cbce8,
-  472957074322935,
-  0x18d66741213dc2129700e167d748fac2e682ebe387be3a24d3,
-  0x115bf60e5e28fabbfdcee4cd72817862e03606b0cfbf4e3094,
-  0x678bda9ed7c5a3a399e1,
-  0x39f573d48575caf25abccd7324dd1282db7a3d9b77137,
-  1323564885,
-  0xdda636c51971500856be,
-  0x17c29efe04ef5f2b8eaa5f93b2b2f5e8f9fa788f2e47b852b88cc,
-  0xe91fc072f28d83e33b7794bc646e0a3e6c5c6ee7ecbe,
-  0x3f1bd70bb6bdf2d447f5,
-  0x17a95b8d3a834be8438715c7c78f1b076e19555e029b3babef403,
-  0x14fb2f60d3c825d77cc23f8b1de06289f96f5976a822142f8ff1,
-  71,
-  0xd304d4865fadba44c0f8628c1fc6e3f56dc5de978b65ac7f681e,
-  0x678bda9ed7c5a3a399e1,
-  0x518d523c2b31a0a88a281ff0b517cb58fe743174991f4685d503,
-  0x41f486ced07e2964fc215a6825e37ab8d0d2badde2,
-  0xa6d604e89bb5318958e8afec9489b248b96f52b6bb5d41b3c451,
-  0x1828375b9879d192df60ab8c3b1c68804,
-  0xa186ed578149b1cec1c94ed66c41384f5d40cf05aff0a7a92636daf3f176,
-  0x8643a8b5143ffbb7b0a62b13fd17fdc1451ee3fccd5ee7526a9028,
-  0x19442ebc17356ac7020b0f5506b379547,
-  0x3f1bd70bb6bdf2d447f5,
-  0x44365823c87caed13bda0b2a81e877dbe3ad2d046c6681e01d4276f8395d,
-  0x3bafb54158c444a8614756a6339b87b0852e05cf3344f0eb2205c1,
-  0x8636bb16d7876b6a770a2a6de8c02fc8ffdfbfd37a42bc0833d1,
-  0xa0e775bd1db726e9cb60,
-  0x65a74de64a15637f5bdee53bfaafb402,
-  0x63a786638b7f125a3c698baa8b91368befcf526d7b8f49640fd494628,
-  0xb48cfc7a40b9b80dda262cfe0a8060b65ec73038b020c29d8e38e79657cb7f66,
-  1323564885,
-  0x15e2bf89274ae34d5494f9191c244ed77fb29af38eda9c90c26386c749f0d4685,
-  0x1340472f31bd322651102ac4358e46239db90288ba4c5c25a571bdf52bce1f72893,
-  0xdda636c51971500856be,
-  0x41f520da90a6da9c5d9da78e0cdc1badfc3401eb1ce13a4fb22ca9203f9014f49260faba8e,
-  0x6863f77482787b45f3181549f024e89978fdac0dc94ab0956b93,
-  0xbbebc0aa4d89536998313cf422fa9,
-  0x76dfc04477b891d0393aa98ccdf369e1eb4417b970ba6c64df1fa196317ebbd07dcc092abbfe15,
-  0x19442ebc17356ac7020b0f5506b379547,
-  0x1d17601df1465501c22bf230db6878,
-  472957074322935]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_21 : XiongPacked.checks case_71_21 table_71_21 grid_71_21 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_21 (x : ℕ) : caseMatrix case_71_21 x = Grid.eval 71 grid_71_21 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_21 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_21_1 : caseMinor case_71_21 case_71_21.m1 = XiongDet.ofListMod 71 case_71_21.d1 := by
-  apply Grid.minor _ _ matrix_71_21 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_21_2 : caseMinor case_71_21 case_71_21.m2 = XiongDet.ofListMod 71 case_71_21.d2 := by
-  apply Grid.minor _ _ matrix_71_21 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_22.p.Prime := ⟨by decide⟩
-def grid_71_22 : Grid := [
-  [262398814762,3085364,0,3743268,0,43,0,151717924,62,11318,0,0,3124,0,0,0],
-  [0,0,0,262398814762,3085364,3743268,43,0,0,151717924,62,11318,0,0,3124,0],
-  [0,0,0,0,0,0,0,262398814762,3085364,3743268,0,43,151717924,62,11318,3124],
-  [72809158418732,1011170334,0,740830466,11,11558,0,56975427092,12829,2101512,0,0,2304788,0,46,41],
-  [47507777532713,556209940,0,438250780,13623,7199,0,137675093789,1087,2305321,0,33,1452804,0,41,29],
-  [24353038675764,1061357850,0,305410581,5414,15881,0,13288872765,537,4138508,0,68,4011323,0,4,68],
-  [58524401479953,1026427418,0,1125852196,17705,4403,0,245655349015,11818,1643568,0,51,459270,0,50,9],
-  [31066021431808,320413509,0,790905630,16707,8006,0,236241369373,1035,4457017,0,11,3813120,0,27,31],
-  [59588527654442,35530294,0,791159618,3868,5644,0,73100761124,15880,2693942,0,8,2169653,0,53,64],
-  [26616383547174,269171969,0,1108490518,7453,4103,0,190103108643,1323547,3682840,0,68,470423062,25,14881,284],
-  [45368060090645,155402753,0,440148544,3610,11067,0,74056601880,4402956,4259879,0,25,621162766,9,7990,3615],
-  [53060380854076,960040725,0,942095379,13340,9770,0,137945560099,462877,1516091,0,66,406009354,35,17947,2818],
-  [77138384791351,287378947,70,893583419,9990,9753,0,180409413177,2492698,2374668,0,4,655368738,43,6429,2306],
-  [2388154976770,539301444,4617,439553346,14915,7443,0,107714062132,4142356,3292686,38,8,271926297,41,5901,7962],
-  [36525528400432,385952297,2857,557850175,13634,17955,0,18004640281,861450,4587590,39,13,135672892,68,12086,13126],
-  [0x412e233640303b,112494980672,1345,4331547418,5408,2499894,0,8890767119671,4528963,790503456,50,60,4599873,60,2875,2105],
-  [0x293820173a111b,253793155629,1564,22249480509,9796,3146246,0,44217396365313,4331010,370019080,60,45,218767382,27,4145,11034],
-  [0x46080c3a333303,120682655260,8500,189973011762,1196296,3675677,0,27702692625676,3488541,121119046,46,9782,1128080197,45,2601,11571],
-  [0x242d17210b3626,283920898605,4099,227953615380,2172949,408643,54,70541183959562,265499,892483635,10,11811,1042886702,39,8963,12094]]
-
-def table_71_22 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1076960376,
-  71,
-  1,
-  0x1daab3ab3818923bc416,
-  0xc001918dd774a355331,
-  382043761283466,
-  0x7055483b3026e3f5d061,
-  1,
-  0x69a680fd3f5b28b955b2,
-  71,
-  1076960376,
-  0x201f218ccfa6852cc1b5b9989744da454,
-  0x106faed048703d126448854c2312f9065,
-  0x1379491510427417e093711e3870d,
-  0x92f1b2b9bc123dd0e87f09ecd6a0b2bd,
-  1076960376,
-  1,
-  0xcf4fa72f2d88e7542dd558bd18213,
-  0x90ec80d766ffb980d42d395bccba1da7,
-  0x1daab3ab3818923bc416,
-  0x29b2da20518612cf0445bf12066aab54c64d1d,
-  0xc25ccb687974995d9595c7a009a34,
-  0x17a450ef9f8b58d7195b3e59707da3d01e3281d,
-  1,
-  0xc902e504b2a182382649b99cd75fdb065d40c3a7,
-  382043761283466,
-  0x17a8fcad04eb2597f0b89f00f07bfeec4be8349b42187aba13,
-  0xbcd502e2207150fcc7c30bf654c7f43ac526fe9787da45043,
-  0x7055483b3026e3f5d061,
-  0x25b4946868ba90440809586641b87565494c94c97e7cd,
-  1076960376,
-  0xc001918dd774a355331,
-  0xa5d1ac04d28f27b99d55c467330082abd3319ffa7f3a9a2eb190,
-  0x150ef92e636669958fe6e2d62e9291ed83508293b8db7,
-  0x69a680fd3f5b28b955b2,
-  0x193958a1b72224eb8bc19963cb25c1b3e82c7c8cd9a7ccae79b52,
-  0x38f099b88b185e4b83a850e9972f7a8c2c25b5f8bc5a4994192,
-  71,
-  0xf7b5fa5918961217986c7a3ab1d42ea232595f2f63266e93548a,
-  0x7055483b3026e3f5d061,
-  0x1a72eb2729f3e8b74f16f8833489f3c5642c11680d849efd1d070,
-  0x14c4c9605d11d0fcfdf7eb8428317dfd87e5d41c8022b,
-  0x4fa034c8ec28f9153bc197845ba2cc58f87d01a9550bdeef04c9,
-  0x201f218ccfa6852cc1b5b9989744da454,
-  0x68032df9dee0376f4b17e0dc6b6088f4dccefa888f9f3c10d610e0ce3fc0,
-  0x667ecdab7dbd35e1173e8be749628310f9a0f7f3e571ac73df54d,
-  0x106faed048703d126448854c2312f9065,
-  0x69a680fd3f5b28b955b2,
-  0x15c51f75d235cc20d3f75d54ebb647a3e7883764e3d189e78fe4e68c61b1,
-  0x4210993cfb401fd2f05bae4519fdf3c972d800459b95032940e633,
-  0x2011fa5c9cd82f86f0caca46a600b4cc1bf2fdf1859190326da11,
-  0x1daab3ab3818923bc416,
-  0x92f1b2b9bc123dd0e87f09ecd6a0b2bd,
-  0x9d586fdb11ec6ad72ab4082dfc2f5d2ede7ec2ed6d4cd83fee46365eb,
-  0x128edb13ed28f987442dfd5a1aedf6bab736a5afbda3b97667b3871757ddf32b3,
-  1076960376,
-  0x299210929417c4b67ddb86f7a7657195dc621ecc2f5be05ef0f04811685cdcb21,
-  0x12559dd821981a6884c29f5086310e96e5829efe83cca4fbf21b4a4afb0ce5b6cc1,
-  0xc001918dd774a355331,
-  0x63a1152b6d3365a4eb9628b53981dc25c45542ccc112a9b2e2feeb4fb133fa308c46d6ae9e,
-  0x19ec005ed5a819204d4afe6588f9e207e463322338e8ca40352b7,
-  0xcf4fa72f2d88e7542dd558bd18213,
-  0x249172c13d1ec706378187274f71564d6129b9f2ff7afaae75d2a88b3fbdf3e10169e24d08bd4fc,
-  0x106faed048703d126448854c2312f9065,
-  0x90ec80d766ffb980d42d395bccba1da7,
-  382043761283466]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_22 : XiongPacked.checks case_71_22 table_71_22 grid_71_22 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_22 (x : ℕ) : caseMatrix case_71_22 x = Grid.eval 71 grid_71_22 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_22 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_22_1 : caseMinor case_71_22 case_71_22.m1 = XiongDet.ofListMod 71 case_71_22.d1 := by
-  apply Grid.minor _ _ matrix_71_22 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_22_2 : caseMinor case_71_22 case_71_22.m2 = XiongDet.ofListMod 71 case_71_22.d2 := by
-  apply Grid.minor _ _ matrix_71_22 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_23.p.Prime := ⟨by decide⟩
-def grid_71_23 : Grid := [
-  [194418645303,3881788,0,1452100,0,65,0,907099908,64,5696,0,0,11056,0,0,0],
-  [0,0,0,194418645303,3881788,1452100,65,0,0,907099908,64,5696,0,0,11056,0],
-  [0,0,0,0,0,0,0,194418645303,3881788,1452100,0,65,907099908,64,5696,11056],
-  [5713484723245,1161633078,0,690755627,43,15931,0,39696345378,14615,3351553,0,0,1912382,0,36,8],
-  [4635229294126,1059005194,0,154737947,10515,9788,0,155361086218,17477,3616008,0,55,3687725,0,56,15],
-  [35340152473394,1126906176,0,20841729,16698,11288,0,77448167998,12588,3802379,0,11,212994,0,18,40],
-  [7877189645083,455348034,0,689508411,10020,10771,0,241696309512,12574,3877939,0,35,4200734,0,34,68],
-  [47559333062409,926826775,0,791622146,14116,17698,0,4532671261,5646,3548462,0,53,2824762,0,19,23],
-  [71555164477967,623650084,0,606734598,7476,7488,0,47513206835,9754,4076089,0,6,405561,0,1,53],
-  [57226816072514,1128664867,0,271454527,5645,16652,0,30705261105,4340244,661774,0,30,976039736,15,5391,10752],
-  [67302608216614,910361153,0,991839784,7690,16646,0,64928353295,4336655,2573368,0,61,973617157,30,5378,10805],
-  [29687822758959,288037443,0,371722764,5437,9238,0,73052324154,2835726,270340,0,17,923736091,7,1090,2080],
-  [0xc0a3a142123,218448905,70,889986848,9262,9274,0,43088489763,3554109,4006180,0,64,691617343,20,11063,3903],
-  [3497179683381,758185995,7749,36569097,13087,6448,0,69259235085,2432264,408114,16,23,117519879,52,4136,8221],
-  [77013730657284,1144259598,1801,792664584,16192,15361,0,223593639219,3556160,3289924,70,24,992609552,42,799,1591],
-  [0x7252041112437,125728465686,15159,95378674179,1079,2440727,0,51840693385984,3946253,102703886,22,2,926486568,26,1861,295],
-  [595030188243250,253723030561,8252,245754312456,1055,2704406,0,59675454356754,405527,371470662,36,55,469910021,37,1025,14149],
-  [0x2416233844012f,292462724925,11786,35505061165,1981252,3870228,0,54099496477225,3280959,806952964,34,4161,523769412,69,6942,16675],
-  [0x40390f1f3a3d09,60971747617,2307,22114337285,2439218,2703140,4,8998191903008,1062715,151913537,0,3854,891893528,36,17713,1087]]
-
-def table_71_23 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  598793513,
-  71,
-  1,
-  0x6ffbfc812c1d7bab7ced,
-  0x70b909dd81f85f48b49,
-  0xbe521fff32ff,
-  0x8c25e8e9b9b47f858ce,
-  1,
-  0xea2ce874badcc68ccf05,
-  71,
-  598793513,
-  0x1e7f833c462f1c081ccfd1fbe6e2d7676,
-  0x1d6486887d7767c2281d62b50a7a9bd82,
-  0xcf4d6b7246563c0c8d8d957e181f,
-  0x852e20e29158762944543711e1f6367e,
-  598793513,
-  1,
-  0xd005a29880be80f0eacd2b0717b0,
-  0x177571d908e45ee9e831c504f80861324,
-  0x6ffbfc812c1d7bab7ced,
-  0x187b004c566fdc4f832d927b6b0aa2e5532c17,
-  0x1b207d0c170753e6451e9aa7cbeac9,
-  0x125d389e66ded012a8daf1ee9e50ab30e11de8,
-  1,
-  0x997854f4a996c9b589ace17546126adcbb7eca51,
-  0xbe521fff32ff,
-  0x16a17183b09a3ae475ff1ced64051156b6ef608e561325d09f,
-  0x183b15d077ddcbb6cce9bd4085898efe1482d5e52f976801cd,
-  0x8c25e8e9b9b47f858ce,
-  0x436ce61fdf55445d742f301d493387eff026720948d68,
-  598793513,
-  0x70b909dd81f85f48b49,
-  0x1c98dbde001141743987a21ff0b50fe047b01a23f8b72b5977021,
-  0x13181d9218832e151d50a42907307956da3ec49e1c042,
-  0xea2ce874badcc68ccf05,
-  0xc974fcbaa8e51f12a70cd278ce34836c62831e64cbea0c3dd71a,
-  0x1483bcabb222031679e2f2f90bb8a4a47e6e93aeb7c7deda3f5a1,
-  71,
-  0x101dd85588b89647507ea1d53ab14f947a947d8a94b2c88ee5347,
-  0x8c25e8e9b9b47f858ce,
-  0x164f4fb70098684e2ad3c544de701f82d51c6629b507fa5d11608,
-  0x35ce20c79052f2a8b7e1bcf9e7d0966238fa90ab05d64,
-  0xe9d1607a68fffd8ae6ffd451c998999538b9cececc237b455a90,
-  0x1e7f833c462f1c081ccfd1fbe6e2d7676,
-  0xbc4d2fbdaca88ce7122f1dda53df11c09420038b0db5c71e8b88f7a9125b,
-  0x443159e98a659b303234c508ffd07d3e66be1e55dc9073aac7eb9,
-  0x1d6486887d7767c2281d62b50a7a9bd82,
-  0xea2ce874badcc68ccf05,
-  0x5eebfaa4863bca4fec86c6399d7955998c3200e13cb0786c1d6f3376d36,
-  0x225626c0e749a2adf63b0b393e3ad507aa78ffd9f15f020817cd0,
-  0x167840b87f9b55ac232d034c18d29b71e6f90fa5fbbab64d0faf7,
-  0x6ffbfc812c1d7bab7ced,
-  0x852e20e29158762944543711e1f6367e,
-  0x7609f3d40caf36eaa0bf8cdddac4c7f0277ddcadb8d54608bd8969143,
-  0xd0ecad3147fb6d28ffd2c5476e70880f62c1ac7555a3612684e4ffbad25133f9,
-  598793513,
-  0x3b8e4c349659dac05c312c795c53ad6d1e573ea950455c63a60d6b7cc346ee9bb,
-  0x11b87cd8ea848b7589133d753c71f7adbb78e54792914f6070cd0f99d927d09fb31,
-  0x70b909dd81f85f48b49,
-  0x4cba0c36780969097bf7ec1434378f9000c6d0c85213423a0e6d021f3326437f3895dd84c7,
-  0x183f22b774c00d9b6b2d41ba2e5ca1e7df51d689ccc337b6b7145,
-  0xd005a29880be80f0eacd2b0717b0,
-  0x165df901a390e13b244e66b17b7483c5d4802d268a9cd5333568d9332f44689269ad2abecfe8446,
-  0x1d6486887d7767c2281d62b50a7a9bd82,
-  0x177571d908e45ee9e831c504f80861324,
-  0xbe521fff32ff]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_23 : XiongPacked.checks case_71_23 table_71_23 grid_71_23 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_23 (x : ℕ) : caseMatrix case_71_23 x = Grid.eval 71 grid_71_23 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_23 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_23_1 : caseMinor case_71_23 case_71_23.m1 = XiongDet.ofListMod 71 case_71_23.d1 := by
-  apply Grid.minor _ _ matrix_71_23 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_23_2 : caseMinor case_71_23 case_71_23.m2 = XiongDet.ofListMod 71 case_71_23.d2 := by
-  apply Grid.minor _ _ matrix_71_23 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_24.p.Prime := ⟨by decide⟩
-def grid_71_24 : Grid := [
-  [163648766531,3089694,0,2044964,0,54,0,118231084,11,827,0,0,12601,0,0,0],
-  [0,0,0,163648766531,3089694,2044964,54,0,0,118231084,11,827,0,0,12601,0],
-  [0,0,0,0,0,0,0,163648766531,3089694,2044964,0,54,118231084,11,827,12601],
-  [47382684440092,657202245,0,774250784,15,14873,0,142422580264,14620,272648,0,0,1646403,0,43,56],
-  [67234560346405,33891359,0,136849466,4399,11542,0,124672946441,8765,3347754,0,60,3349008,0,55,4],
-  [5747053173516,1126500366,0,825101362,4137,12544,0,56843113746,12330,3621123,0,69,3225147,0,0,47],
-  [22085462274596,976365100,0,1074204720,1052,15360,0,258202548502,1074,2173968,0,35,2819907,0,3,1],
-  [47348797807655,1044255283,0,792596266,11282,5651,0,202102872069,17200,593475,0,30,4203299,0,61,3],
-  [68470539040273,421869597,0,1903655,6919,6210,0,184736096573,4098,3941895,0,41,991792,0,11,52],
-  [23176099938071,891697709,0,439108380,9540,6674,0,202635613751,2563129,2884151,0,70,554973229,65,1063,11043],
-  [68389217903673,204487997,0,573253948,11070,3647,0,215138704918,3882761,132872,0,57,657734949,42,9529,6468],
-  [58274523003962,806815000,0,823667229,16386,15363,0,284123341121,4591174,4538383,0,69,354626339,67,2323,2071],
-  [37559526165014,253960763,70,923080724,16394,7220,0,266944195841,533281,4276528,0,14,758258715,1,17925,1849],
-  [48615660719874,51134499,13840,373034807,10541,3621,0,73872324886,2110745,3814415,11,47,154346819,29,3622,11322],
-  [31886877930510,839925536,531,672532482,15671,3855,0,300899960383,3416371,1327629,53,28,237186116,60,1544,7430],
-  [6779640608402446,167673802001,3366,82158230062,13072,3163432,0,36332119787033,149035,68359442,25,49,591661863,64,6972,8450],
-  [0xe2045042a4143,22569616404,5684,74122659862,17974,1839396,0,40888980409616,3145786,439567671,15,48,68234004,57,7447,8477],
-  [8790857759789065,26610307140,5176,26879795256,3551797,1131321,0,17828547529798,66847,321127454,33,2885,908866334,26,14855,6444],
-  [0x61a0003020e0b,61206436103,11846,56072552743,865573,7731,19,67354063683623,3221772,454369595,54,6432,875628032,32,4419,4920]]
-
-def table_71_24 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1659283273,
-  71,
-  1,
-  0xe26866ebf0c12151b7c5,
-  0x3882383d466bcc00a3f2,
-  591220699671053,
-  0x8cbfb6e79b2a5901e65b,
-  1,
-  0xbf383e61821342e13d06,
-  71,
-  1659283273,
-  0x5baf3bd2f43fcf6bab010d536835c8f6,
-  0x653ea377c8305c3ac5149d26fa52c6b8,
-  0x67a9f78d21b0a3a4360b043954526,
-  0x1d3c94a671bb578dbf131a87bcd2477a2,
-  1659283273,
-  1,
-  0x103259ff312fce435422f47ee4d6fd,
-  0x1c91a7f67fb5f2860ba7c9c5402165946,
-  0xe26866ebf0c12151b7c5,
-  0xc45c3d95b401decbb1e3501cd7fae2380393ce,
-  0x164448e60d7163e5fce1eb2f4e191e,
-  0x1dd02c0e2b56d9ba8bdfacc64bd8111c38c553b,
-  1,
-  0xd215d0002bd3b53ca28409aab6174192befeea69,
-  591220699671053,
-  0x13c053942092b567b8ec10967ad7524c26ae4078d7ba0667e,
-  0x17bc6dc91309f0e445cafcbea69f178db28b79a250a5130011,
-  0x8cbfb6e79b2a5901e65b,
-  0xe8184efd83e24a2036cc118c86cb1d4b354e307bdc42,
-  1659283273,
-  0x3882383d466bcc00a3f2,
-  0x934db06335d398bd20733dee78fba98247e881022c9ab23ad743,
-  0x4312364e1b74b901e0192c1ddaf1fab6bb7427246dbd0,
-  0xbf383e61821342e13d06,
-  0x116f04ea26882c60dba839154d46320ed67472f7573550aaf8a0a,
-  0xb06aa4d60785c3604248d6221f39452696ef3bf21b224a9f871a,
-  71,
-  0x2020a3500aeeed75998d39b6bb0f8cf6c42199e25d88f999c6e2a,
-  0x8cbfb6e79b2a5901e65b,
-  0x1631c960a2ecb93ea79a1893dc7a6ad24472af325e15c1b5b24b4,
-  0x418aa91d9fe1106346488414fe3ca2a266da0565192d0,
-  0x2df80c785ff23c7f594bdafcffb9f19bc5949d396021f8561d55,
-  0x5baf3bd2f43fcf6bab010d536835c8f6,
-  0x294e8591530d0e178b8da8e88931172828c3b5b53c919d890147db0c376a,
-  0x2219bf41eab9ecea94f2b51f203dc7967bee282712accbe20670ae,
-  0x653ea377c8305c3ac5149d26fa52c6b8,
-  0xbf383e61821342e13d06,
-  0x7b4ba0e381470e88c40a7017e4788206ddc02da0d62af45dd8f8a5bd9192,
-  0x531dcc16a90bd3e31c9a4485a8e2899ea82d7e6e00de88f62688bb,
-  0x158d480e3db903295c0fa8aa58518b0d7b6b25aaac39932c1b861,
-  0xe26866ebf0c12151b7c5,
-  0x1d3c94a671bb578dbf131a87bcd2477a2,
-  0xa29de78bb3913e531e2f75dbfe5614a8312d64564c341cee99c5da3a7,
-  0x449f5b74ca386c12ad70a5f4d5d52ddff7c8d6e1b3be184fe2b3901812fb80942,
-  1659283273,
-  0x1362ad6b02f9a7d8db26eeaad47f04f83843672151affa5ed165557b9fdb87c67,
-  0xead114f9db2d696307c2d54ca9989ce312e0691901532bc56c7213e59294b0c26,
-  0x3882383d466bcc00a3f2,
-  0x473a6d227a69baf32b5a11730ed67aa34fb209a5f5bc7b6299b200bb3bc73725bc5c982112,
-  0xc0e0c51386557a7ed7dac2d4637891f55e6ed0e9a292850c5d02,
-  0x103259ff312fce435422f47ee4d6fd,
-  0x6510bd19ec819499f3063f69c0c43d395060ac35fd00e496f875f05c2d52066fc191128806c2d1,
-  0x653ea377c8305c3ac5149d26fa52c6b8,
-  0x1c91a7f67fb5f2860ba7c9c5402165946,
-  591220699671053]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_24 : XiongPacked.checks case_71_24 table_71_24 grid_71_24 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_24 (x : ℕ) : caseMatrix case_71_24 x = Grid.eval 71 grid_71_24 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_24 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_24_1 : caseMinor case_71_24 case_71_24.m1 = XiongDet.ofListMod 71 case_71_24.d1 := by
-  apply Grid.minor _ _ matrix_71_24 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_24_2 : caseMinor case_71_24 case_71_24.m2 = XiongDet.ofListMod 71 case_71_24.d2 := by
-  apply Grid.minor _ _ matrix_71_24 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_25.p.Prime := ⟨by decide⟩
-def grid_71_25 : Grid := [
-  [120917475115,1905983,0,4260131,0,67,0,556021801,47,8966,0,0,8462,0,0,0],
-  [0,0,0,120917475115,1905983,4260131,67,0,0,556021801,47,8966,0,0,8462,0],
-  [0,0,0,0,0,0,0,120917475115,1905983,4260131,0,67,556021801,47,8966,8462],
-  [47472880588045,51389953,0,33822242,51,2108,0,99911089163,1038,2177337,0,0,1442304,0,13,63],
-  [25563649883649,1160591901,0,371657481,7433,16896,0,138332483875,5171,727072,0,35,207122,0,62,66],
-  [47404246447119,67582010,0,507061056,10510,16393,0,30350976808,7736,1773583,0,25,400679,0,63,44],
-  [53966819044138,658316856,0,539896333,5695,10798,0,64745906468,8193,405048,0,29,2244930,0,51,35],
-  [75059202623780,976363055,0,488047874,10767,3374,0,284293799944,16393,2424902,0,36,1054736,0,0,53],
-  [0xe2c3434331c,890046511,0,772934453,10043,16962,0,17416730671,2356,1983804,0,3,4343363,0,49,47],
-  [40893541974086,85270085,0,674181668,12057,15397,0,9229373973,602410,4408369,0,40,1161174284,49,7217,3330],
-  [36327894235411,1107440183,0,758720008,4111,3867,0,262366046506,333322,3351808,0,22,1043599385,5,14100,5953],
-  [3351067824913,975511348,0,689378597,4386,1047,0,537464334,868117,862767,0,10,85602876,58,309,827],
-  [63991191185674,741885500,70,638924566,14,9777,0,138043919162,4011549,1651222,0,14,305149966,14,8243,6425],
-  [33153624838661,102709000,10793,1144596287,6179,6912,0,125447580715,3477000,530482,36,52,742527261,36,5952,17684],
-  [37530132623627,321464616,9782,776291854,565,14108,0,116722385431,213028,4264712,63,36,372259330,21,12098,17962],
-  [0x6393b14302009,270972814860,12055,69560502795,9484,4539685,0,62677233903120,2373134,907152138,20,46,4340779,7,17160,13612],
-  [8733593283138074,26408853562,12865,253924095768,294,2441798,0,50788511134778,3154477,1110259478,53,47,859841560,29,17922,9527],
-  [0x82d352a410d06,56642902595,14627,176463876876,2761017,1064213,0,5652382878489,2833711,655769400,59,9224,269624833,52,17465,6468],
-  [0x2a3a17423b2215,9263071490,8745,275952047877,1448258,3419441,67,43001568370205,1393680,421803066,66,7448,572201750,32,9740,11535]]
-
-def table_71_25 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  437730198,
-  71,
-  1,
-  0x825c0b3d70d598dfe919,
-  0x53d1134d72b6632c7f9b,
-  0x8ca64e930fca,
-  0x2796ef40b48128d1fdee,
-  1,
-  0x7615bf01f5c9d3e4d781,
-  71,
-  437730198,
-  0xd798bc8adf1373d9abb9cb77eb985272,
-  0x15714f31713690388272f3a3a42987bbc,
-  0x9b78b2e6bf7a2c770b1a51f1a6f05,
-  0xa4ea9407b2397d866cdf9285df72e92a,
-  437730198,
-  1,
-  0x4749aa6044d1e5d275eeb3bf7bff2,
-  0x1244a2ed8ec89bcddf89286d8cab88d6f,
-  0x825c0b3d70d598dfe919,
-  0x12340ca367f2fb6646c31b7e6f9dfc28936f88a,
-  0xd5d90a3ec46b9448d7c5c6335ec67,
-  0x7d7e9f5b1cc799376ac6e86b3224b7e2fa3a9a,
-  1,
-  0x3b773c61d51afc9860d46b80c2d645b3786d4063,
-  0x8ca64e930fca,
-  0x1766582fbabcf0d3c8004e7b37a700a2165e093c939e46aa74,
-  0x8ef6354a4f927005deb12d28e7b49a363946c9e1f882f5557,
-  0x2796ef40b48128d1fdee,
-  0x312f3ce8e31926f6bff7951860f39ced98af0c04e4460,
-  437730198,
-  0x53d1134d72b6632c7f9b,
-  0x1591bb24952e7e15d40bdd88d60ec9f8008702f347c1439eec14,
-  0x17a26b14cdd26f61d67ed2a7fa6a43d91d608a0372eda,
-  0x7615bf01f5c9d3e4d781,
-  0x1dc1597d34d5934f925e566c877c174c4d38c420c5f49264ae110,
-  0x179e6f6a1ca44110bd5dd2aedc0cad8a769d2a7cdec4267d24082,
-  71,
-  0x128bbec1ac2e0bc2e87fb2bdd17b29d8de216a446965bf67bbe03,
-  0x2796ef40b48128d1fdee,
-  0x199c86e866fabf5e4443c17878c76ef5dc85d960246aed0f48386,
-  0x29e84b9c1e12e06f4f7ac02fb42f02786769a2858afcd,
-  0x27884cf6e98126c1ae143b7f2cddab83b94c2027763e63af8e23,
-  0xd798bc8adf1373d9abb9cb77eb985272,
-  0x8c59afb9dbaeeb6e2b4eb1807c0931410b875c92a20e0306060bc9fae31e,
-  0x3324906c5ff0b96c34bd91a1c683b343eb510395da3fc6b388ec08,
-  0x15714f31713690388272f3a3a42987bbc,
-  0x7615bf01f5c9d3e4d781,
-  0x2cb3d4e32024c6f4cced15b41f21d00aefe72e520b09c8d90d5f862d1b67,
-  0x1551cc0c36b88c5b71fbc11c80c193a5b966f30499c237757c419a,
-  0x161089cab904baad7232e594e69b8467b8684afabc7a4386a8730,
-  0x825c0b3d70d598dfe919,
-  0xa4ea9407b2397d866cdf9285df72e92a,
-  0x2c9bcfe449ff5daff3c4e49176ddd1535fd6d9c4f157c45b2faa973df,
-  0x289792508c723bf4c9ee86c9a9eaf2169f58b4af06c18e456f45b9bfbb734b5d6,
-  437730198,
-  0xbf011686c9c972718ea7ec1fccd8d7867feed45170e8692b61f4800cb989f65e,
-  0x1207c608eb88a596f269ec2e32dbd9dfda802a840cb06e44ea65136faac957d06d0,
-  0x53d1134d72b6632c7f9b,
-  0x26f9aba705df39866cc5b4e16c768513a7e93f912da51a959078685834d5116983f6cf8a9b,
-  0x1f3153559a62a001cf7a0143b6bd8cf6231737e6de0b3fb9f27d4,
-  0x4749aa6044d1e5d275eeb3bf7bff2,
-  0x2bdeb50e362f19af9b0e221e26be31bab28f146df1cf5c9056f3d9c6431775fcb3c692210c55ce,
-  0x15714f31713690388272f3a3a42987bbc,
-  0x1244a2ed8ec89bcddf89286d8cab88d6f,
-  0x8ca64e930fca]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_25 : XiongPacked.checks case_71_25 table_71_25 grid_71_25 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_25 (x : ℕ) : caseMatrix case_71_25 x = Grid.eval 71 grid_71_25 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_25 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_25_1 : caseMinor case_71_25 case_71_25.m1 = XiongDet.ofListMod 71 case_71_25.d1 := by
-  apply Grid.minor _ _ matrix_71_25 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_25_2 : caseMinor case_71_25 case_71_25.m2 = XiongDet.ofListMod 71 case_71_25.d2 := by
-  apply Grid.minor _ _ matrix_71_25 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_26.p.Prime := ⟨by decide⟩
-def grid_71_26 : Grid := [
-  [184988877115,1915139,0,920888,0,24,0,757401124,10,17682,0,0,26,0,0,0],
-  [0,0,0,184988877115,1915139,920888,24,0,0,757401124,10,17682,0,0,26,0],
-  [0,0,0,0,0,0,0,184988877115,1915139,920888,0,24,757401124,10,17682,26],
-  [0xf45432c270c,1044514343,0,1075184914,13,11330,0,151366284837,4367,1978688,0,0,1776410,0,36,29],
-  [49616016510271,1024924979,0,271004981,6159,8496,0,133395655477,14369,723742,0,62,4129331,0,17,68],
-  [58558695875075,538521156,0,625162040,15367,13123,0,245283295545,14358,985889,0,13,1442846,0,62,34],
-  [66233499137813,1178944029,0,17181468,18,14372,0,288551345410,4384,1774130,0,0,4531269,0,5,62],
-  [23378161900579,406864685,0,690555676,9532,10780,0,107712743442,15639,4470843,0,66,3605568,0,30,45],
-  [76133178683971,1127430189,0,1177763114,11297,7188,0,237082123276,1830,6934,0,19,524808,0,64,69],
-  [51750918697490,3219721,0,891554049,2875,4407,0,91186858760,4142372,795693,0,44,658639633,6,786,8704],
-  [35305774138409,571876896,0,607991870,9988,6980,0,228191111205,2365997,862019,0,18,35799108,68,5636,15430],
-  [0xe2019061a1f,33882400,0,119093814,3652,11528,0,202286510637,2238214,1905709,0,67,1090783006,6,1337,8487],
-  [0xb2a1e411744,69153061,70,506734852,14109,13057,0,103669896220,202263,798004,0,36,202117895,18,15654,1327],
-  [50792538900006,422588704,12037,1108295463,1034,9015,0,51810475062,4195359,11044,9,1,20518191,18,2836,7692],
-  [67246706724882,2832935,11796,338050099,13848,9759,0,13258010930,1906485,1119280,36,45,322649662,47,17175,569],
-  [6779606482093056,5470831391,4377,56088865592,1828,3614248,0,4578837936168,3605248,741221945,38,50,795163,58,7441,15942],
-  [0x410c0027073805,228274684215,6957,215874344755,11299,277277,0,77017825873160,3611914,1007297565,52,25,992945433,65,14366,3868],
-  [0x24063c170b3b2b,159354271777,1340,280267466810,3080771,3806786,0,6820561556247,726037,692134963,7,2314,706678543,64,1073,12329],
-  [6536708314572333,223741151776,4637,13388692498,799290,398601,47,72701601317129,198150,1078331943,1,7989,221327630,36,9776,14336]]
-
-def table_71_26 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  303517511,
-  71,
-  1,
-  0x6c31be3fb2444b357b53,
-  0x404815d9411545826ff2,
-  0x5b19feb777b3,
-  0xd874484036d0a9e74300,
-  1,
-  0xa9d57fb4ab5d15bbe751,
-  71,
-  303517511,
-  0x206ff7672950aa3adb04a78c8f3bbde2,
-  0x7c22f2ebb784b46610182d524640992c,
-  0x74a41051523a0f631bdce7470fbe2,
-  0xd729a035aea759a37deb59441dd114f3,
-  303517511,
-  1,
-  0x191a23fba1b4649ce4ea14c909110e,
-  0x11c69953d87492de849807933315cffd9,
-  0x6c31be3fb2444b357b53,
-  0xdf5eddd5a9722511d516f8f3b3b618b2711c3c,
-  0x1370086531c23b1ff4fa259b419127,
-  0x2e41498a0e4abe9a356d4cf8cfdab7dd59650cc,
-  1,
-  0x825feb1bd80c8713881258fa18fabaa10dcbb1b5,
-  0x5b19feb777b3,
-  0x148fc4301bbcec251a62a3eb8075941daa785b3dc535d7ef57,
-  0xe9252c4dc9cdcf37b537531c556b61693c203be5867afe0e2,
-  0xd874484036d0a9e74300,
-  0x11ca4cc0de06d58420bea3e49d251feb6e9215cd4207c,
-  303517511,
-  0x404815d9411545826ff2,
-  0x1312fef53fbe51292ccba49044a10d84a610dce776020e34e626c,
-  0x1ed8d329be2806f781f2aaa0dbd0c2130c8f610190d8f,
-  0xa9d57fb4ab5d15bbe751,
-  0x1baf759e6886ca764a0ddc51b18c940b19184ad0a0e9ced7ebe9f,
-  0xe32aab5239a6357c35f43dcf8032ca3734e9fae2add886863891,
-  71,
-  0x97b67b587602d559ec38fbf4ad2b39f2a61a5520e6e6cbd3e04e,
-  0xd874484036d0a9e74300,
-  0x1b176b3167aede6be646e608b3e8862136168e3e2e9c183a40e36,
-  0x28c7c7dbaf5f03d6c5160a33b02a40d645c28ae02d3cf,
-  0x15bb2c6e34df2fa39331f601bde02ea6216f19d72c4aba3864d83,
-  0x206ff7672950aa3adb04a78c8f3bbde2,
-  0x30d8dbe4d399927defefbee457946b2978a947b58cad75931cad94023d5c,
-  0x265e8faabb65fc96ab2a546568c2bbc8ffec6dcace5ff344d40720,
-  0x7c22f2ebb784b46610182d524640992c,
-  0xa9d57fb4ab5d15bbe751,
-  0x675faed3c378ff6475bb9f54bded821bd9ccf9a3d4b80a289012c572d7e9,
-  0x81fce58a8f68a5dd16b45ff36c8d7994a866245a031569f08a23c4,
-  0x14f093b353fb13414a0496bf1ef4299cb6eae7a1987b1e2594433,
-  0x6c31be3fb2444b357b53,
-  0xd729a035aea759a37deb59441dd114f3,
-  0x63afa5e483f3a6438244359c0aff6c96598de8cde013cbad44b54dd43,
-  0x57690c24cd5c884c6afba42ec7f2ccd71cb1b0acabb36f76fceeeac0916efdd,
-  303517511,
-  0x1e3695c15493bd1786d6ddc0879b6b7d3cf2721be2e52380c676f7cc182b064cb,
-  0xfe3f4cc412295c81dd1ce0e6ebb7bea88df3d0bc8562a356e8e2b1b326f9041837,
-  0x404815d9411545826ff2,
-  0x609c21071b929057adf8126748b60e40f1c46723ad664c488c8babc22ad0a00cc8ddd25e1b,
-  0xf52dac181e814fdd69b60598973c7bb585b3dbaccc1eb2c8070a,
-  0x191a23fba1b4649ce4ea14c909110e,
-  0x2b5f3d857117c8cd942efbc0ff1f1596fcf3cd294775abf220cf348accfe4e44f18d8c2d38ba856,
-  0x7c22f2ebb784b46610182d524640992c,
-  0x11c69953d87492de849807933315cffd9,
-  0x5b19feb777b3]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_26 : XiongPacked.checks case_71_26 table_71_26 grid_71_26 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_26 (x : ℕ) : caseMatrix case_71_26 x = Grid.eval 71 grid_71_26 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_26 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_26_1 : caseMinor case_71_26 case_71_26.m1 = XiongDet.ofListMod 71 case_71_26.d1 := by
-  apply Grid.minor _ _ matrix_71_26 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_26_2 : caseMinor case_71_26 case_71_26.m2 = XiongDet.ofListMod 71 case_71_26.d2 := by
-  apply Grid.minor _ _ matrix_71_26 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_27.p.Prime := ⟨by decide⟩
-def grid_71_27 : Grid := [
-  [271744501029,658225,0,4395825,0,40,0,992808242,65,4617,0,0,12844,0,0,0],
-  [0,0,0,271744501029,658225,4395825,40,0,0,992808242,65,4617,0,0,12844,0],
-  [0,0,0,0,0,0,0,271744501029,658225,4395825,0,40,992808242,65,4617,12844],
-  [32049483236875,388252477,0,557729322,24,13569,0,65182242589,15141,869638,0,0,3550022,0,63,5],
-  [21105506724909,876747831,0,202907423,4422,2589,0,159299670580,16391,3867191,0,59,3092806,0,59,38],
-  [70481202847497,154865472,0,1160655168,16683,5176,0,198155895308,8494,4333573,0,46,76077,0,18,54],
-  [3582694202410,926298380,0,689183750,8705,4123,0,21477208088,15649,2895134,0,47,1321226,0,45,24],
-  [28600459281220,17572406,0,873204806,8970,13327,0,56976945206,7940,2966071,0,63,2439690,0,54,55],
-  [28776954404160,723135497,0,1024929350,5410,16192,0,267465656077,16937,2508063,0,52,2502696,0,44,25],
-  [0xc2403363e3f,855968814,0,671888390,14878,5931,0,258875665943,3488031,866369,0,6,841556037,46,17185,9236],
-  [69497303021321,522732566,0,690695736,12094,17989,0,228408365059,4536096,4135726,0,32,758464800,12,10025,1069],
-  [36490482094382,557131586,0,775891234,4392,6683,0,193427411778,802601,2689792,0,17,236981561,69,12828,12083],
-  [44269188291866,993801240,70,772547085,7192,325,0,26898144269,1715253,4474143,0,47,908660483,60,15649,4916],
-  [50698301421067,1007698944,13827,323299626,5412,2067,0,48270223117,3686421,1835807,12,66,860039682,60,7744,3632],
-  [0xc33130c2f2e,17040953,16167,688924733,12805,8221,0,81691218947,1984004,3425060,14,48,640036108,31,3643,4142],
-  [0x441d1a36191e06,159685739310,15894,202200983831,5914,4262160,0,60757499709253,3938075,403053626,69,37,1078205954,62,1544,10810],
-  [0x261413370b1e3f,223557714726,17689,86892101416,8465,345403,0,40901025803077,1641279,856832267,39,13,909967385,27,12034,16651],
-  [0xf0b2e392e0a26,121285774861,1281,69024890883,3552261,4210466,0,9899954223377,4469287,235942436,9,3077,103752473,13,3082,4661],
-  [0x37440e26164440,25855341847,9745,228054473772,2298650,735764,41,7912472123930,1652251,907624480,9,16186,438060555,3,3864,8502]]
-
-def table_71_27 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  732293167,
-  71,
-  1,
-  0x76c6e3db42b79f0fd8cc,
-  0xc1ee7f09620dcc3c1acb,
-  0xe7b5ccc05225,
-  0xb8aba6290f30d6f2882f,
-  1,
-  0x9f2107b6a36817f8d6bb,
-  71,
-  732293167,
-  0xa31e39650ece21ae399f703576944279,
-  0x1d5d6d02d3622848ebfa38439228966bb,
-  0x16456a6868fdb60a7c44c6d6f17a13,
-  0x1af2767283cb3c22da6942017bb63807c,
-  732293167,
-  1,
-  0x15752aeea767604f41804853ea55d1,
-  0x1b0467e1709fd7216a3c1503c17b358f6,
-  0x76c6e3db42b79f0fd8cc,
-  0x2a1e37aec4b9311d92e28d829b774e8c53fcfa8,
-  0x1238fcb4f652a83b8a3a48e2beb207,
-  0x275a1f2c0aaa93dfa34715df7826a5d71ecb0ba,
-  1,
-  0x3f8d256f1706c26f3d8a8ec18c69befd48edc3a1,
-  0xe7b5ccc05225,
-  0xc92832a110e3efb80901d0161e7864510409a18202b5d73ca,
-  0x174ecc228e4064b7e52d08af3e427d33f4bfc2693d7455f0f7,
-  0xb8aba6290f30d6f2882f,
-  0x435c6a6ab5892d800af228cf749fceb250a997ecfed49,
-  732293167,
-  0xc1ee7f09620dcc3c1acb,
-  0x4c420cfbfb06c46e7373036476dff0154859f3b89dda44b7c7f0,
-  0x3dce85ba672f5c336483f9c86cbc09e5f2978aa8abed8,
-  0x9f2107b6a36817f8d6bb,
-  0xe2bc7c10fa5b894292b1304f2ed3598367d7af4d7584c66f11ae,
-  0x1a98c8d1adc9e63e42006dc70a63cff37a5d5eef8d6f7d0090c0e,
-  71,
-  0x12a142c173358c5778d927b88e24ae1b2ce3b06d8a739899371a,
-  0xb8aba6290f30d6f2882f,
-  0x17bafe59ed384bc5597436f607b5bc5e1f0f43902390c74365e6b,
-  0x3df7bc9bb71111a1f17550905353b5ee8dd0cfc78f476,
-  0x55b2331b0ad9bcaf00a13dbcdaebd46cb40a437a42f13c07a799,
-  0xa31e39650ece21ae399f703576944279,
-  0xbd42377b593dd10eba923b5be00bd466ada5c6cd47f36568ac8f3209c8e0,
-  0x7537f9c7a32bce23573b6bf1d7bb7b81777f2f8f5bd2d461a60a10,
-  0x1d5d6d02d3622848ebfa38439228966bb,
-  0x9f2107b6a36817f8d6bb,
-  0x78ae49469e8964fae7c195585a299488cbe2a9284b6f5c0dd076f9c1c2ba,
-  0x6ece6d624b079bc3d5b2c06d3e1d1e0116fa8710b8117433be865a,
-  0x1ed9896aa41b457547cb66a971d5b5ee6b99a4591d48447f82f0c,
-  0x76c6e3db42b79f0fd8cc,
-  0x1af2767283cb3c22da6942017bb63807c,
-  0x2f3d47d1fde2443a341b4a4c6521c0ff692e0700b3f66470ad49fb57b,
-  0x32ff7611a09db3e166efb4202f2a27c1949e1a0f5898e73a09393b8c10debeff6,
-  732293167,
-  0x17215c7f8a02067a8c8636bd0ea16050e0067834b6392f22483aa81d44209bbb0,
-  0x9c71f6645c0e8a34cf3775597b1514eb1189d67a7c5a60871ab4835f7d891d07f8,
-  0xc1ee7f09620dcc3c1acb,
-  0x35f2101c5cec89d197069aeec184f94748d86f52637c04d16b7e2a4c0887a178d04b45de8e,
-  0x19dc8dd239e1c6b3369b3de01c3879ddb58d7b62cb3c9844f8273,
-  0x15752aeea767604f41804853ea55d1,
-  0x12277ad39056d362c68b80b6d1444360c5ed495f383a9d7297562159cdd21595dca2e7c3db90c38,
-  0x1d5d6d02d3622848ebfa38439228966bb,
-  0x1b0467e1709fd7216a3c1503c17b358f6,
-  0xe7b5ccc05225]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_27 : XiongPacked.checks case_71_27 table_71_27 grid_71_27 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_27 (x : ℕ) : caseMatrix case_71_27 x = Grid.eval 71 grid_71_27 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_27 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_27_1 : caseMinor case_71_27 case_71_27.m1 = XiongDet.ofListMod 71 case_71_27.d1 := by
-  apply Grid.minor _ _ matrix_71_27 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_27_2 : caseMinor case_71_27 case_71_27.m2 = XiongDet.ofListMod 71 case_71_27.d2 := by
-  apply Grid.minor _ _ matrix_71_27 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_28.p.Prime := ⟨by decide⟩
-def grid_71_28 : Grid := [
-  [171816863253,594969,0,1837605,0,18,0,252125725,22,12820,0,0,1335,0,0,0],
-  [0,0,0,171816863253,594969,1837605,18,0,0,252125725,22,12820,0,0,1335,0],
-  [0,0,0,0,0,0,0,171816863253,594969,1837605,0,18,252125725,22,12820,1335],
-  [52888332277551,957551145,0,1044071722,29,17687,0,104072099858,16931,602425,0,0,2561326,0,27,5],
-  [0xd1c32251f11,20457751,0,890313264,7436,5424,0,211514690626,9993,3022641,0,27,1194500,0,14,10],
-  [25427065047862,423170370,0,287124258,11825,17725,0,78216570387,6184,2753064,0,11,2762281,0,51,48],
-  [71619355746817,739454526,0,303898688,14139,6166,0,112207793943,16678,3940646,0,61,3949112,0,55,13],
-  [49582146598679,436868354,0,822804530,2829,16694,0,288891225652,13602,333577,0,69,3346965,0,50,46],
-  [18829909038852,170278409,0,941491978,1599,4373,0,275903950400,1077,2244897,0,57,4603940,0,19,1],
-  [43134375366981,153689403,0,792206383,4100,11582,0,8859623494,3751978,331826,0,45,404433445,27,2320,9771],
-  [69497908238146,874580255,0,941046036,10769,17153,0,129941836865,4009257,2888468,0,33,120732678,43,12077,4370],
-  [66173132020262,202450701,0,826148360,771,9482,0,267347362566,3021368,1250357,0,10,890973741,54,2821,1839],
-  [20942799188544,674773271,70,891105559,6681,311,0,39765020984,1188160,992005,0,50,503450159,62,7464,3085],
-  [6692164545343,994445322,10808,774381343,13329,2823,0,293199872524,1977368,406273,44,23,471277075,5,11834,17461],
-  [64961786487820,741802247,17966,168565546,10540,14630,0,138496056602,4325643,4134720,26,47,439494169,29,16144,13600],
-  [0x2c0d3a150a2f30,133818491682,1566,8925679653,11796,1913647,0,31019078722599,2565439,773992220,57,65,875172142,11,16700,1332],
-  [0x83000233c2428,107376427034,14641,223658910735,3850,2889731,0,20050015036207,1459261,1010117142,9,20,354097152,34,11829,13373],
-  [9896773856999724,279863379232,15928,35185958205,2754075,3949633,0,67290091627583,69178,218957351,21,11265,3424063,4,16679,1307],
-  [0x28423d39182720,21861377040,7466,159921148993,4078883,2369282,20,35249153180944,3354881,1141966653,12,5377,1128406552,34,2316,11840]]
-
-def table_71_28 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  998938450,
-  71,
-  1,
-  0x637fc6b591af65b69a3d,
-  0xa907ebb4f8f33151f261,
-  354749379851250,
-  0xbebedae94babd523fdf7,
-  1,
-  0xd65566cde6a633bdd2a1,
-  71,
-  998938450,
-  0x20c3cbcd9b45f38221d22365d499a423,
-  0x16c0ce6e3347ca583ee13c721ce5c3d15,
-  0x136faef6c408d7a8ef85bb034b9f53,
-  0xe559ab48fb3ad016d5e2bd086aa47ab7,
-  998938450,
-  1,
-  0x15dde5efdb3ce9f5a10e94ecb6e427,
-  0x13ee27f6f262025e442259b1f68caf257,
-  0x637fc6b591af65b69a3d,
-  0x24b5cbe33eb5cf9c2e5af84481517820132373c,
-  0x18b313495676044619715281602107,
-  0x28abe4cd69df489266f2f6169adb7cc51c2e098,
-  1,
-  0x4e440a9066031b3a52c6fab378afc11f9404e514,
-  354749379851250,
-  0xa1e872b5b94c8759b5a7da85363a2efa035091f41a7c443b1,
-  0xfd750b6f0e1579b39ab772bce16df91bc59ffbdea2c5e7c3d,
-  0xbebedae94babd523fdf7,
-  0x3431f2021072c7b3776303c3c9493d28e08ed000cffc7,
-  998938450,
-  0xa907ebb4f8f33151f261,
-  0x1c37a6e68e72300b00b9a3aafb8bb7f092a0d695f1967b30e849f,
-  0x20e027d63d992b7e23477a74a28a82684e62f278df5a5,
-  0xd65566cde6a633bdd2a1,
-  0xd605e4e9cd04993c697391f6f074385c5c29842d26d8edd049ed,
-  0x18373f7fd8f43f021741f0ced8ed24c936ba91640c93cabb4ab2,
-  71,
-  0xda66d78d82be2a1aa1d050b4f9d5a9351ecfe357f719c0c5d47a,
-  0xbebedae94babd523fdf7,
-  0xcc5da58da0efca63223cce35db97aaff7bada40b71a526e8cc5b,
-  0x2db915a42723f589bee09f7289b7db6b56e764ed2bce9,
-  0x136a52655957aad023b167869e243c19c46e1079fe1f20f288318,
-  0x20c3cbcd9b45f38221d22365d499a423,
-  0x9310fc4ab10061378266a007efb152a416d6010545e4f2c8216132a6b3d3,
-  0x664c44065b62a7ff3c43db0eabd26ba1c8cd6e490de892bb28fcbc,
-  0x16c0ce6e3347ca583ee13c721ce5c3d15,
-  0xd65566cde6a633bdd2a1,
-  0x17f6a0f4ff092a9293c6fc298a72f9663132a8e4544398cb3b8c5bf7bcd9,
-  0x70f5a667afdfe88d1415bf6dfb74aa271c1e2b8b3fbf465f174944,
-  0x16bb2efbe44dfb858031d7ebfa1cb2e1791ece2c228d007fbf7c7,
-  0x637fc6b591af65b69a3d,
-  0xe559ab48fb3ad016d5e2bd086aa47ab7,
-  0x3c543eecd73a9cfce75fc7971ac0dd29d5dd52506e6791169100b7aba,
-  0x10e0a7814c16916945c72176fd7f179d7175b9fb4f2651bd607cba4ec1cdce310,
-  998938450,
-  0x2f7c009ab81520d8fcaea60fd7eb9f8eac2cb47505669fefa15ff72228c0cb48f,
-  0x7a4682084651d72e24d860d6aa75ba4543224e3ad23ff2ee969d29bbc72b795ebb,
-  0xa907ebb4f8f33151f261,
-  0x30762e7a026ca39f2e2c71db5ff2b12450094820584c3fddf7095b25df12eb84bda5f11b85,
-  0x116b1d4fef828bd774a6b037d47ae9e937feb5287cf0fb67024e8,
-  0x15dde5efdb3ce9f5a10e94ecb6e427,
-  0x1de27ea195ef8627e4be6efa43ca3a37567c07f443954567fa417100d2963fd88d7d1cd286974df,
-  0x16c0ce6e3347ca583ee13c721ce5c3d15,
-  0x13ee27f6f262025e442259b1f68caf257,
-  354749379851250]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_28 : XiongPacked.checks case_71_28 table_71_28 grid_71_28 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_28 (x : ℕ) : caseMatrix case_71_28 x = Grid.eval 71 grid_71_28 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_28 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_28_1 : caseMinor case_71_28 case_71_28.m1 = XiongDet.ofListMod 71 case_71_28.d1 := by
-  apply Grid.minor _ _ matrix_71_28 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_28_2 : caseMinor case_71_28 case_71_28.m2 = XiongDet.ofListMod 71 case_71_28.d2 := by
-  apply Grid.minor _ _ matrix_71_28 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_29.p.Prime := ⟨by decide⟩
-def grid_71_29 : Grid := [
-  [22651748631,74538,0,3085340,0,21,0,857607480,19,7711,0,0,11032,0,0,0],
-  [0,0,0,22651748631,74538,3085340,21,0,0,857607480,19,7711,0,0,11032,0],
-  [0,0,0,0,0,0,0,22651748631,74538,3085340,0,21,857607480,19,7711,11032],
-  [9905201421825,705118253,0,235814687,39,3389,0,52379591215,17714,3484735,0,0,8725,0,3,56],
-  [19847935100732,822088758,0,976816179,568,16176,0,60553041153,9788,663350,0,60,4008236,0,0,22],
-  [70417032882215,438053957,0,69735448,9752,5686,0,207082500920,12325,1313342,0,4,1580834,0,14,13],
-  [58424996005904,35651845,0,721814810,9249,17182,0,134251623962,5186,3285315,0,15,993073,0,11,54],
-  [20990580692504,1060899387,0,268447772,7733,4618,0,77864377897,300,803607,0,48,1325322,0,42,62],
-  [58441841776918,1009599809,0,438775562,15878,16692,0,30534616579,7735,4130117,0,14,3546124,0,12,32],
-  [63939364464147,137635360,0,318848057,3109,12048,0,22518970167,1262146,404255,0,9,772814897,7,518,14105],
-  [37478876645137,138814214,0,1043468829,6419,1089,0,159468496182,4471319,2244918,0,7,1010971702,15,13325,2607],
-  [42972091581187,655892274,0,826621213,15394,1059,0,116118389306,2176269,1643842,0,38,840963877,56,17168,8207],
-  [9088823922502,507643666,70,823148864,17412,12032,0,133347088156,1841152,1191191,0,66,137638154,1,15163,6426],
-  [5690899497216,641208586,17682,908607297,17419,27,0,129692009268,996151,4408861,11,54,54474554,0,7962,9252],
-  [52910192265990,51592198,10306,755513914,2118,16928,0,301053712150,1784853,3479873,64,45,54404106,32,7946,9273],
-  [0x360e091a170a10,99508554052,514,90349179445,6147,2033965,0,40871917458953,2430006,860164360,60,59,1007620901,30,2092,5909],
-  [5079804137909044,236680586818,10787,30253462317,12867,2231342,0,39647298139699,2114372,285227531,53,3,252386357,50,5634,16914],
-  [0xa05031b172025,301590849848,2834,82579626754,4536384,4078879,0,22257060229894,802875,168168731,46,2824,537997313,44,2865,11020],
-  [0x463f432b102e14,60921035049,13122,116469283139,4074814,67630,42,4519078793788,987174,538582811,6,3627,70128696,16,6458,15427]]
-
-def table_71_29 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1709748738,
-  71,
-  1,
-  0xbc35bc039b9a128f658a,
-  0x347a9eb5a1984fe68cb4,
-  609409135759478,
-  0xbca588f300ae86fe67a6,
-  1,
-  0xbe6efba2cb02d5405f82,
-  71,
-  1709748738,
-  0x1ed0f600e3617592d8c53b93b396ba767,
-  0x21b58e117170ab5f99de86be0797b485c,
-  0x612c1821d9590007cb6cb4a185cf2,
-  0x1ccab0bc798a858e4d3f69df1ddcadb5b,
-  1709748738,
-  1,
-  0x15dd03a02c39cdbc4134028b3d4312,
-  0x1c2939a3ae1f9415c121ef4b539388e18,
-  0xbc35bc039b9a128f658a,
-  0xb65c4786609ef5e03f2931094589bd5dc4e00f,
-  0x15ddc65463d02e8431f39ed3bbec48,
-  0x2837320bf963fe94146ee26fd7e1d6dfb237a36,
-  1,
-  0xc760455bcee54af74eac65756d0b355bf6e4d2e6,
-  609409135759478,
-  0xee8cc1892501c7fedac6200a3ddc6773c2d9a99e7ebcb5356,
-  0x13f0567186bbca39e1a790a90de59f27e9a9c632102e639902,
-  0xbca588f300ae86fe67a6,
-  0x4d53a1c73f785b912459f4e027cd11e2375a2b5361126,
-  1709748738,
-  0x347a9eb5a1984fe68cb4,
-  0x1e4c0e639844b901976d89d75052f934dee6b66b7e68ad41948f,
-  0x420a7881b143a0e5cfd1bbc4de6a632e6fd20efecd245,
-  0xbe6efba2cb02d5405f82,
-  0x20f0a0a63209a680636367a1aaca1bcbd3859ef84254cae15c8c1,
-  0x4f41eec5ce2c51923982bbef54cd6fb1547aee34df3f7bed6a01,
-  71,
-  0xf8740864b2668dc07b0ab98fe42f52f0863d88932b86658eb379,
-  0xbca588f300ae86fe67a6,
-  0x5ae99281319a7fc6567073656474a764e3ecca2c7c1c6d002954,
-  0x40978acaa4bcf114d80662c8858ff5ad9c960d594a5b2,
-  0x1ae1c6dfc1e0c05f97cbb202f56ba09a5fa29c1bce1f955ea6718,
-  0x1ed0f600e3617592d8c53b93b396ba767,
-  0xdb4ea9c9a1961dc16cb65aafbf41bd76033d7aa73a021c9d849e73ba5acd,
-  0x1ff711a3828a8faae07b12843992ccf8b5c0224719432d62e3249b,
-  0x21b58e117170ab5f99de86be0797b485c,
-  0xbe6efba2cb02d5405f82,
-  0x46cac23f07450651230dba79f36f8adf4831c50e83ca58bc43c524d88a10,
-  0x70f0ff4598ae1fe0910a325fdcfb41738d18941e2d4d93ad0faa2c,
-  0x20b2e10409deb5ae21bade33ef29ae6694bb87bd008e0ec3bc059,
-  0xbc35bc039b9a128f658a,
-  0x1ccab0bc798a858e4d3f69df1ddcadb5b,
-  0x9abde4bcbb2255c10d80c9c82b421341511406b88170482a6a36860d6,
-  0x15d71107124ac3050b4b9628824b45a05ff2396143dfa0c6f843830a5d80c9ce5,
-  1709748738,
-  0x32d52367fc4c61912d4e986d0fbe2e4f344862731ce7d6c89c9750ff36de13d44,
-  0xb9c6a110d98e85095508f158d97b607c5ef6959dce9b7fa694c838924da7bdd4e6,
-  0x347a9eb5a1984fe68cb4,
-  0x5f6b20fe1b4b61b51de38870393dd3719ac575ac9e6d0e5fdffb47983369fc7b5e565eddec,
-  0x20a8581cab4ff2246602834576396466e0616a21c6452e095c903,
-  0x15dd03a02c39cdbc4134028b3d4312,
-  0xb95cacaed35d413b6d0e745a9c4faa325c9d7309cd4b8d53604e5b8f7d2e38f132a6b7bd2b56b2,
-  0x21b58e117170ab5f99de86be0797b485c,
-  0x1c2939a3ae1f9415c121ef4b539388e18,
-  609409135759478]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_29 : XiongPacked.checks case_71_29 table_71_29 grid_71_29 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_29 (x : ℕ) : caseMatrix case_71_29 x = Grid.eval 71 grid_71_29 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_29 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_29_1 : caseMinor case_71_29 case_71_29.m1 = XiongDet.ofListMod 71 case_71_29.d1 := by
-  apply Grid.minor _ _ matrix_71_29 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_29_2 : caseMinor case_71_29 case_71_29.m2 = XiongDet.ofListMod 71 case_71_29.d2 := by
-  apply Grid.minor _ _ matrix_71_29 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_31.p.Prime := ⟨by decide⟩
-def grid_71_31 : Grid := [
-  [159586598677,3417648,0,1785388,0,21,0,774902058,48,6163,0,0,14882,0,0,0],
-  [0,0,0,159586598677,3417648,1785388,21,0,0,774902058,48,6163,0,0,14882,0],
-  [0,0,0,0,0,0,0,159586598677,3417648,1785388,0,21,774902058,48,6163,14882],
-  [23240758593333,288888359,0,1162227499,13,5671,0,240553639225,14636,3737095,0,0,3294247,0,7,31],
-  [34111335173888,285747978,0,1059984163,11556,515,0,240839889448,6934,2229829,0,59,333830,0,42,1],
-  [54104427595313,1161570847,0,201597745,5421,12069,0,133999826200,12838,275205,0,37,2364223,0,59,34],
-  [63897387410980,540227332,0,1141116174,15424,15169,0,4381541133,35,3018770,0,55,2034755,0,36,11],
-  [0xb0c3f444204,20652856,0,1076561167,16930,2840,0,86120153371,286,2431285,0,25,2635313,0,7,7],
-  [71468541225285,842875906,0,68430648,16956,10245,0,25855343154,6154,339991,0,25,4603432,0,55,26],
-  [49599259804431,908999745,0,339427377,5923,5901,0,69223386161,2953256,272684,0,59,807939609,63,15168,1549],
-  [70429729435205,423100962,0,355869734,6663,10809,0,74106802235,401152,591405,0,66,823919426,4,10512,3854],
-  [68342462161674,788808242,0,471086347,8964,3849,0,120900161320,1718333,3615024,0,63,388709682,67,3099,16676],
-  [25550931496963,1091453739,70,655505477,9488,2355,0,22299678530,78866,3869201,0,11,337315072,16,16956,9772],
-  [45381634950656,588906765,6687,923608065,1605,11307,0,223456872000,4205580,1841986,12,55,654444050,44,2102,17171],
-  [73844397378878,204474371,5940,302202928,324,14902,0,9683679538,666670,4601865,27,23,288365334,2,12551,2844],
-  [9078693283629885,86037760571,798,219113463307,14096,1980466,0,49568571722015,994321,705247261,56,28,169347840,16,2588,3353],
-  [0xa142329082840,103397991998,13325,202101179455,5138,2373654,0,59528986957634,1127193,370480663,24,11,254688816,6,7457,49],
-  [0x3116030d16392a,17568448312,3339,14011862076,1713205,4327225,0,9939125878594,3671581,53816615,6,3107,119803935,51,12350,50],
-  [0x42073139312c45,276056244542,13380,22299091508,3866902,1379358,54,2229559429940,3280706,135277573,46,15415,1058414905,43,3072,12093]]
-
-def table_71_31 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  806021444,
-  71,
-  1,
-  0xe27894a210684da24033,
-  0xac72cf74eff2992cfb52,
-  282040741023934,
-  0xe290382324e4b76de783,
-  1,
-  0x9a0cbf2bf8142bc93a3b,
-  71,
-  806021444,
-  0x6f1e7b0f85d5da4b66a3e534c2fa3c5c,
-  0x937b963b362dfd009222511e83ff904a,
-  0x13d74dbb223d8623e541811bebe126,
-  0x1da2231a6c6b7cfd82ae380ac325d8f2,
-  806021444,
-  1,
-  0x1a50f07fdb010115dd36cc1eecbe8b,
-  0x1555136c1e8d7e094863cbdfb6f1408e0,
-  0xe27894a210684da24033,
-  0x2573d411f7d809633bae83252c571c1a041a649,
-  0x11d0aafe2c1478c6eeaa2b96542c81,
-  0x3073510b98bbcff2d6e44ac04e92332ea8d9393,
-  1,
-  0x30f0affdc2282749db1b7037bd81aea7cf85f501,
-  282040741023934,
-  0x144ede22659df690aa146d137838801ceceabc8e85d4291368,
-  0xd3d42451cd6977854c3e5f00344930dcb3c6e4dd5f713fa35,
-  0xe290382324e4b76de783,
-  0x152391b208965bbb5d31311b58e7a7639978f8c7c91e2,
-  806021444,
-  0xac72cf74eff2992cfb52,
-  0x1e9e1dc77e444bdc19896da42182946016f0a99b2bf7b9b0a48cd,
-  0x43c028a8e5028c8a31c4f532b9ef81dac4669efedbf8,
-  0x9a0cbf2bf8142bc93a3b,
-  0xd6af702651f9890c4239fd43cc241771fba5a7778a468328dd14,
-  0x1cc7baa32b19fcc48c70e4c045c8066d6a1611666b350e5cb7098,
-  71,
-  0x1fa3a3652b77ac9e73b47e32ad3ae89f5b8fbe80f1da8c9bb3dfb,
-  0xe290382324e4b76de783,
-  0xda5a0cc3d891370e024f7cf66293bcaec575590aa9fe3539065f,
-  0x30ed4f702ba0da495809760d0b2e38a3af7ced75707ae,
-  0x183979a4e702f43fc0e3462c10cfc44c13aa25e1af1f2637230aa,
-  0x6f1e7b0f85d5da4b66a3e534c2fa3c5c,
-  0x3aa97071a2c41ee9db9edef3f748b5c1ba384584153f668daff7c35d840b,
-  0x686da508a76e4eb94798d04d1b518adf2d16085ce405a7a2de2399,
-  0x937b963b362dfd009222511e83ff904a,
-  0x9a0cbf2bf8142bc93a3b,
-  0x4dbf0fe3dc2ab765c591b3c1060fa29d5e7852e8b7e987c1b91fae7bf975,
-  0x8860b57a04c48a3f732aa387129318e26edda7382b67b1db91950b,
-  0xd5a891b1ba4f471abbab1079627b2f0e7c230292d15f6401005a,
-  0xe27894a210684da24033,
-  0x1da2231a6c6b7cfd82ae380ac325d8f2,
-  0x24bc77041644a905b0dbed38f42aa5dd9164f04168a999603a46eedfd,
-  0x3e615973ac550c1f3a0cccebd77b55163e3e269d05dad6a7bb6f24cc8a883b68a,
-  806021444,
-  0x39c21c87daf499126cbd16c0b8332dea0bcf30fd1de479678c1910cb1779a97cd,
-  0xfe33e1377b861b09e656005bb3c8f75db1ce75d07892cfcc45cafd5d2a2d2e32ac,
-  0xac72cf74eff2992cfb52,
-  0x51382c341743fabb2eb074dcc05012adbed3692f7264e6a4eca6ebe90ee9c5862d7d807ed2,
-  0x78539ebc6bfaceed7c0c448a161df92b5c50f936d432fbde9887,
-  0x1a50f07fdb010115dd36cc1eecbe8b,
-  0xcee6e86fd891f90be36efd2dadfa6f00f802afa5fa9465213b4bbcbc1944ec27522372a915dc9f,
-  0x937b963b362dfd009222511e83ff904a,
-  0x1555136c1e8d7e094863cbdfb6f1408e0,
-  282040741023934]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_31 : XiongPacked.checks case_71_31 table_71_31 grid_71_31 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_31 (x : ℕ) : caseMatrix case_71_31 x = Grid.eval 71 grid_71_31 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_31 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_31_1 : caseMinor case_71_31 case_71_31.m1 = XiongDet.ofListMod 71 case_71_31.d1 := by
-  apply Grid.minor _ _ matrix_71_31 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_31_2 : caseMinor case_71_31 case_71_31.m2 = XiongDet.ofListMod 71 case_71_31.d2 := by
-  apply Grid.minor _ _ matrix_71_31 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_32.p.Prime := ⟨by decide⟩
-def grid_71_32 : Grid := [
-  [275215623957,397323,0,3616319,0,26,0,604445447,37,6928,0,0,1075,0,0,0],
-  [0,0,0,275215623957,397323,3616319,26,0,0,604445447,37,6928,0,0,1075,0],
-  [0,0,0,0,0,0,0,275215623957,397323,3616319,0,26,604445447,37,6928,1075],
-  [74793382648389,540418311,0,589115936,57,2363,0,214782518317,16449,138761,0,0,3157254,0,16,18],
-  [0x9401a2c2506,823657487,0,1057622074,8462,7747,0,43002381619,324,1835020,0,42,2565129,0,35,33],
-  [4669201580597,54866245,0,805846083,6192,10818,0,77964522281,9276,3354631,0,37,3021836,0,25,43],
-  [57269684614193,622935853,0,1158627851,9486,13326,0,39664425751,14110,4537380,0,60,3219484,0,17,23],
-  [63969415204416,1041311506,0,285936390,11802,14120,0,73671652401,11549,3817259,0,65,3354935,0,34,34],
-  [73921019059736,455484462,0,487278138,6724,4112,0,85902436923,565,1911872,0,46,1578043,0,39,32],
-  [52892825633550,742590776,0,102382136,12040,11022,0,284290852664,2046747,14132,0,23,741885217,69,8495,3633],
-  [47322135794478,1024002341,0,71707965,1599,16928,0,112276019216,2964242,1777471,0,45,958144007,68,6406,579],
-  [7830449358908,369109271,0,54536253,14369,17671,0,107495362587,3811653,2897713,0,24,1075125797,42,12316,281],
-  [67220952786989,1160586531,70,388563774,12815,12288,0,223338565937,2375469,3352603,0,18,53162288,15,5185,7687],
-  [33119534592513,809828408,9764,287381567,15906,2869,0,189265420059,1647941,3285508,29,15,1008285217,9,11559,8247],
-  [59378529616674,957489698,3843,1160452109,8484,3114,0,51694275616,1129989,2819589,32,30,992487451,30,15918,5668],
-  [0x3f0d2b233d0c46,193324318773,12320,228659105543,16170,2571019,0,62732965581374,1587748,423628574,3,56,37230913,40,37,11560],
-  [0x28014625192d42,254261209632,11809,82077300539,9541,1184275,0,77147327116068,3948081,287979284,65,11,67639049,63,11844,14631],
-  [4537822515237673,223376053794,30,56072935434,2500677,3553548,0,30817467638324,919846,608453436,0,7461,605827092,32,9739,16925],
-  [7950590713868058,287846711091,7214,60551872052,2962192,1258505,26,51849419506230,1187136,657207573,21,6448,3538985,17,10298,3907]]
-
-def table_71_32 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1700440226,
-  71,
-  1,
-  0x1d3a9fe932a649cfa878,
-  0x51de0556d7e44f6d75aa,
-  600395205721236,
-  0x8e9ebe7977020d7dae5f,
-  1,
-  0xa5f3db7a77503735448c,
-  71,
-  1700440226,
-  0x5f43f747bfe5e986d57fd9058d0325f9,
-  0x6c541aba95cc23a5701c8c826472f354,
-  0x9508a4fc0cec37b185f9af0a02a32,
-  0x59fcb0e0294adfae15c53a8490d5e888,
-  1700440226,
-  1,
-  0x1099558f1d7c72074096bd1c338b7f,
-  0x4702402fc9bb3d665f4e99ed214ff45d,
-  0x1d3a9fe932a649cfa878,
-  0x11c7a9397a37e9856277d49a009123323db69d6,
-  0x13083508cfe2628272d38f098164f4,
-  0x1e383ed2180080df4dbfa86a01e737380c7c411,
-  1,
-  0xb44f71be52550a189e5ba66d5bda4c63d1ec06d6,
-  600395205721236,
-  0x18a5d88fd9ccadaabd7680504c16fe3f20af873473dd16e5d6,
-  0x17733934e81bf7d7f28de3b6782642da7d2de8ad72bb8d2da4,
-  0x8e9ebe7977020d7dae5f,
-  0xf852df3408989268be26bea8baacefaa9bcccd932638,
-  1700440226,
-  0x51de0556d7e44f6d75aa,
-  0xb71e433f0f6873a04b92167082d679b009db95e898e367970eca,
-  0xce55a709f681ad84dab0ecf710e2d55b57e84ae88224,
-  0xa5f3db7a77503735448c,
-  0xf057536471877888c3aae8556b400decb17144965cd345dfe127,
-  0xf36eec82dbb9531af778a922f5489df35edec32223759c071d76,
-  71,
-  0x1a6aa2cb5a40766f45c6b9abb26b8e088fe8b051a42579b47496f,
-  0x8e9ebe7977020d7dae5f,
-  0xd1e46b786599f632eff25829ed69a696b2a9608a17f39f9d5a11,
-  0xa2cd12ceabfca6c546f6aa5c7833404e3601b55acd85,
-  0x62c6222d42e6bacb13dfa80a584017d4630056adffc852f770a3,
-  0x5f43f747bfe5e986d57fd9058d0325f9,
-  0x2d2ccbe1ef1208d84e7c06194d2ed469ce73c0b61b0c402688e7474f1121,
-  0x31066e784e430e53c4bbf6f7ea45e048313ae025f999fd7500124a,
-  0x6c541aba95cc23a5701c8c826472f354,
-  0xa5f3db7a77503735448c,
-  0xc03b842e4e41bcbdae322934205847a06f2d5fedbbc83b8dfaf7f62bac79,
-  0x553bd21c8f58b6a2ec1254b02e1d745130d7e9912e20236eb1be29,
-  0x3ffc292c2f42491dade8fa5dbb3ffd3d9e9fd8223cdccf388575,
-  0x1d3a9fe932a649cfa878,
-  0x59fcb0e0294adfae15c53a8490d5e888,
-  0x8b04caef563657887ed1116a487744ba4451b74fca90fd4bbf34e096e,
-  0x4c84c831822655dd6a72dd54fd8d946b0e969a02bc3e32f6785f60028a62d560e,
-  1700440226,
-  0x24a342d97289816f894ea26a53cdf57878aef3df37e1e2411b284ebb17b58a74f,
-  0x133fc01b0d9549b4771da283c03a680336a459983ae6cd1dffa16f64d917ca1aef8,
-  0x51de0556d7e44f6d75aa,
-  0x8d03e7ab7c031f6eddc63d8fa255232a83f0727f79846244b4a87ac5ddc77e634bee4310d1,
-  0x17ad094113a097c4edbdc2c128cf21626b28d645da3f3aa92d5ce,
-  0x1099558f1d7c72074096bd1c338b7f,
-  0x1331e25c364286168dadaddfcb3fa96b10608c31f11b673e72b14c73f1aab67ced1d0a6766e565,
-  0x6c541aba95cc23a5701c8c826472f354,
-  0x4702402fc9bb3d665f4e99ed214ff45d,
-  600395205721236]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_32 : XiongPacked.checks case_71_32 table_71_32 grid_71_32 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_32 (x : ℕ) : caseMatrix case_71_32 x = Grid.eval 71 grid_71_32 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_32 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_32_1 : caseMinor case_71_32 case_71_32.m1 = XiongDet.ofListMod 71 case_71_32.d1 := by
-  apply Grid.minor _ _ matrix_71_32 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_32_2 : caseMinor case_71_32 case_71_32.m2 = XiongDet.ofListMod 71 case_71_32.d2 := by
-  apply Grid.minor _ _ matrix_71_32 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_33.p.Prime := ⟨by decide⟩
-def grid_71_33 : Grid := [
-  [253625566242,4331294,0,3680265,0,37,0,622657804,47,16153,0,0,15405,0,0,0],
-  [0,0,0,253625566242,4331294,3680265,37,0,0,622657804,47,16153,0,0,15405,0],
-  [0,0,0,0,0,0,0,253625566242,4331294,3680265,0,37,622657804,47,16153,15405],
-  [30946146462727,53359653,0,608182825,19,11056,0,270836903939,1034,1251072,0,0,3540271,0,28,69],
-  [36314118695730,959911232,0,1027945217,15634,14660,0,262177754682,3872,590862,0,55,3803411,0,42,25],
-  [39686173242376,1061039905,0,672147245,5693,4672,0,194416678202,1026,603158,0,21,208141,0,60,51],
-  [223391057700,455149382,0,421331014,15136,11023,0,301136952626,16135,4000016,0,66,1443389,0,60,68],
-  [31079375906574,87638825,0,1107572536,9253,15616,0,146533920806,3875,3556151,0,15,731454,0,37,55],
-  [40772313561140,305530375,0,1092619570,14870,2084,0,99960760598,51,3545090,0,36,3744777,0,11,53],
-  [27625617963052,992099101,0,17443074,3337,30,0,17297387020,146962,1781309,0,43,705698612,14,15366,1053],
-  [7859993393921,1159731221,0,54473273,5429,3339,0,112191474233,200461,1774657,0,0,1058352385,53,4897,1560],
-  [44169547229731,691682093,0,724901143,1797,17193,0,30706173734,2502210,3285829,0,37,286928435,20,1077,1340],
-  [29743389350971,352394810,70,588988204,12821,2340,0,232415509001,2957616,4145441,0,21,370094093,32,305,4875],
-  [71675202834693,1092684052,2588,1095041542,6703,3857,0,125513384252,401170,2954814,16,50,789070084,17,14614,4623],
-  [73698233822273,755117358,17428,18626372,17947,6944,0,150546170137,78110,74033,52,19,1108344864,20,828,14627],
-  [0x431b0b46021d1d,219080115497,9239,26878871821,2116,4065316,0,6774070970690,1583663,656162093,15,59,405942330,18,15672,10004],
-  [0x32460d0b3e1c13,160072336965,13884,287813616431,15883,401220,0,73878253936156,2165521,756418603,58,39,944122136,47,6419,15929],
-  [0x41373336234236,176362436668,17712,43841884198,656147,4130832,0,0x9450421341f,730687,338637844,11,4132,1125585943,25,7433,3120],
-  [0x83a3631233230,151196806920,5380,271473121335,1182746,4071200,13,27539854869517,3414336,134822925,67,11066,906759994,67,798,17942]]
-
-def table_71_33 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  678606940,
-  71,
-  1,
-  0x4653edbbdb1ec84f008c,
-  0x15d2ba45ce2c913f9b75,
-  0xd727319df2d0,
-  0x86ee955205643928c910,
-  1,
-  0x1b796db5ddef4c457dc1,
-  71,
-  678606940,
-  0x135e6d1dce07199bd29513422088a55e2,
-  0x1c5de262b4c3bdba44d37b6aacc90557,
-  0x26e3c539a34b64f30cb0afa676f13,
-  0x221bb136f6604152517708dfeabfde0af,
-  678606940,
-  1,
-  0xf638af9f495bb4b04b5fca368fe94,
-  0x32c82bd73bdfb4f7fbf837a1abec1f61,
-  0x4653edbbdb1ec84f008c,
-  0x4bd52a1fb5a5cb44b2dc27782dda637b56c420,
-  0x2d6cd2d23d838a9ee0464905ee4f1,
-  0x1c8cc753baa6e77f965537c4e8726511c1fe3d7,
-  1,
-  0xb22ad5ac2ac3d96aedf36c3498e9549826fa2ad1,
-  0xd727319df2d0,
-  0x138076d39526f97c9ae1f2c143c4f24e7dfc91a970a25ea260,
-  0xf4f0c06f9b638d7d32ae15669ddf69933ff67d4dcec0d6d49,
-  0x86ee955205643928c910,
-  0x40ea83433364464e2018becd853e031ace10cd204785,
-  678606940,
-  0x15d2ba45ce2c913f9b75,
-  0x1d76823eec3c2ab75221b43c0ea159452aafa91f865534d7e5c82,
-  0x4e3e8ca3827ded68a84df093b433ce89fd4434e66811f,
-  0x1b796db5ddef4c457dc1,
-  0xb7fa487958d5c587ba94fe1cd2dcafafcde1fda02f943b98adb4,
-  0xf92e6c8da25b19ae829c6cb4d0e3ac4919353c5958c607b42520,
-  71,
-  0x10c16764fa5d2345f0fa855b4c806ae7e21ba5bfa60cb9d513232,
-  0x86ee955205643928c910,
-  0x6cfc37680f5f0028789569b64780833551af2ec24899d0a876b9,
-  0x746eff4a5553d3d6008012f811cc6601e458f36d77db,
-  0x10214b909ab2dce666ded4190b4ef72658346d0d67a9c0b612ad0,
-  0x135e6d1dce07199bd29513422088a55e2,
-  0xb1341eba9b0dc20917eeb9b4238676da4add49488a9db8f80cb37da092c,
-  0xccafb54a5de4770ca6559ae4e89489a77dbd77ab0c9301cffd7e6,
-  0x1c5de262b4c3bdba44d37b6aacc90557,
-  0x1b796db5ddef4c457dc1,
-  0x1c65950507daac7cc47f6d4d1fb278cb2011ad6bb4a51e347f4a3b7fc57f,
-  0x4edd4fbd9a781db588f1a376204838e7afdd4d3f3136be4e46c9bb,
-  0x1f37a5f72ae182347e81fb25cc7e2fe5674e7c6104b625dff47c5,
-  0x4653edbbdb1ec84f008c,
-  0x221bb136f6604152517708dfeabfde0af,
-  0x8afecc8b0a23b2bccfe9b6fb1c9f17750aae7234e8c862d72346d5547,
-  0x48a817d808e38883b5424860978b270095a435b50c6fca602c01eaa4c28bbf369,
-  678606940,
-  0x16904d9bd53dd2d83aef69b77284cefaf34f56765425d9134d788e96eb6e21d6e,
-  0xef99ee4c39857bd18ae5f2fca16569a603fe4689f43c2ecd2a984c5eedae9f7cba,
-  0x15d2ba45ce2c913f9b75,
-  0x2abd81a9175afa0d4fde271023de74ca2fd75dbd3817b855baa30da2beeac205581fab0f92,
-  0x1362885d6e6b99c729a06d2e377b81b9709af4ed9b20fd4f4515e,
-  0xf638af9f495bb4b04b5fca368fe94,
-  0x2e8ba5411bf158e05c1452f96b3b3ae81c2640833b1ed298744b9f446118cbff163dc5ea13f9ef5,
-  0x1c5de262b4c3bdba44d37b6aacc90557,
-  0x32c82bd73bdfb4f7fbf837a1abec1f61,
-  0xd727319df2d0]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_33 : XiongPacked.checks case_71_33 table_71_33 grid_71_33 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_33 (x : ℕ) : caseMatrix case_71_33 x = Grid.eval 71 grid_71_33 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_33 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_33_1 : caseMinor case_71_33 case_71_33.m1 = XiongDet.ofListMod 71 case_71_33.d1 := by
-  apply Grid.minor _ _ matrix_71_33 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_33_2 : caseMinor case_71_33 case_71_33.m2 = XiongDet.ofListMod 71 case_71_33.d2 := by
-  apply Grid.minor _ _ matrix_71_33 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_34.p.Prime := ⟨by decide⟩
-def grid_71_34 : Grid := [
-  [284561245202,3023908,0,1704738,0,56,0,574227741,9,11058,0,0,798,0,0,0],
-  [0,0,0,284561245202,3023908,1704738,56,0,0,574227741,9,11058,0,0,798,0],
-  [0,0,0,0,0,0,0,284561245202,3023908,1704738,0,56,574227741,9,11058,798],
-  [61856660457255,87430960,0,507838760,56,35,0,215369912606,15661,2241568,0,0,1780528,0,3,30],
-  [72847310852627,1092633860,0,253903684,16924,12829,0,47968293926,6456,2431274,0,37,2496256,0,57,40],
-  [54052970644259,722940687,0,591537720,9245,3885,0,17264360741,2601,3682311,0,46,3097601,0,5,14],
-  [73603557684,554180662,0,473111620,17,10251,0,198176741169,14628,3543329,0,0,2762752,0,0,56],
-  [41915710903343,877016385,0,758594821,36,17452,0,99859959832,13101,1776193,0,0,3280170,0,3,44],
-  [52798506404397,539179520,0,1108221728,10548,11776,0,155191942144,6663,1129253,0,9,2302989,0,43,3],
-  [26427506301474,69998373,0,608519193,7735,16386,0,275063977216,3215399,2893594,0,63,1076835109,42,8990,16932],
-  [18697137240636,37161488,0,755303491,14909,9022,0,245704245261,2429486,2767886,0,20,253175810,65,17162,7936],
-  [43095907110702,738529334,0,1157704746,13368,1797,0,56976149317,327701,4535327,0,67,843134728,57,8759,14371],
-  [163629242923,771766827,70,842210876,17697,7700,0,99909450306,1195059,3608643,0,65,640815627,50,5907,4364],
-  [70665335936558,68170007,1312,1124469826,15405,4109,0,48255023631,4129060,4141061,34,66,990977562,61,15403,8256],
-  [25366094023703,137966888,12836,1177293329,4646,12088,0,168464161806,4208157,404494,56,53,706482993,18,838,7708],
-  [0x30322e42284023,116034054674,10273,121102401829,17415,146501,0,62775850517830,2038304,1174673204,59,47,69680437,9,311,10051],
-  [0x343a0004210c13,202502899231,3340,232434636330,5686,929589,0,48387188464451,2369856,1075987004,60,29,1145445150,7,5120,12342],
-  [0x4211a2f20022a,85952889911,12337,47882642500,344354,2765065,0,63888141913874,2624535,739185197,14,8730,238945596,58,10529,11542],
-  [0x290545452a1513,231961928735,4382,17180932105,3541283,925474,45,47339717136677,74753,689903939,46,17672,606935833,62,14131,10808]]
-
-def table_71_34 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  555487866,
-  71,
-  1,
-  0xc44ac91770be5805cf9a,
-  0x1c948e6228c5047d0ec4,
-  0xadcfb38a61d4,
-  0x7be05bf9d88183992aaa,
-  1,
-  0xa727c5b03486527012c6,
-  71,
-  555487866,
-  0x2013482fbbfce5cb27b2e170e68b69427,
-  0x1b6f9bbfe8e811e9644ca36841a866eef,
-  0x33d6f5d4a5f84a5b95e8860585a5e,
-  0xc115749fc075f3236770ddc4413da14e,
-  555487866,
-  1,
-  0xe2c5f9f49827772ffc1d9dc11b87c,
-  0x10ca9ccbffe511dea9d29b42fc626c375,
-  0xc44ac91770be5805cf9a,
-  0x63503cc5d3e64191e1dabf0db01048f51ce8ca,
-  0x136ee6efc02827a546b9691cc2be72,
-  0x1a2615070c4a20fbacfff8308ccef27d3c61a0a,
-  1,
-  0x5e96610a3fb47fd8890554aa3862fcaab535685e,
-  0xadcfb38a61d4,
-  0x1213868f94e78dc45b91a2846962dae605fb34adc730254651,
-  0x8ae670a9c20871e8b9faa35cb2ae68d18277d1cba3cf8bfcf,
-  0x7be05bf9d88183992aaa,
-  0x3eef021aa15e9b9e38a5229700d752420d477ada37b2b,
-  555487866,
-  0x1c948e6228c5047d0ec4,
-  0x562432b3751504fbff30da15703fa6ec3ec22db4608183e867a1,
-  0x1bace8ab9b4fcf4f4f75d38fb7d0e69bd3bee9088b2ca,
-  0xa727c5b03486527012c6,
-  0x134adc489accae85a53b1d93244832590e538950fcc8f3b635b14,
-  0xa96a4de9659b3314958c7ae143a07df97fe9dd921f626a228d66,
-  71,
-  0xb7cbca2d4612580ac049686ab2567ac61d091d7fbac1136e5bfa,
-  0x7be05bf9d88183992aaa,
-  0xca299815135d2986564986935ca4566dc3fe4841db883f81e5a6,
-  0x2682b0d72ce5633c6e79c5e6afbee39ace6e4ee163e01,
-  0x67390fffd5984d9111fb296dd54b7f16d51b2bcb240c53761204,
-  0x2013482fbbfce5cb27b2e170e68b69427,
-  0xb394d9b0993bd00e2bdc312aef2c91f46e715806b4c1ddd1ae4ba1dead77,
-  0x110d8619354ef4087e5492c9c06843e1993c5e4d30e819b6751b08,
-  0x1b6f9bbfe8e811e9644ca36841a866eef,
-  0xa727c5b03486527012c6,
-  0xaaaf65095383deab95d93c906f63b6317484e658d5c35eccccb6053b7e32,
-  0x48778ca4e40b1e651aa13bcb250f44a13d101cdfd705803414f9d4,
-  0xc55fac79e41c390f9634cf0b3e0258d882593b96d67249ad9d76,
-  0xc44ac91770be5805cf9a,
-  0xc115749fc075f3236770ddc4413da14e,
-  0x496fbd39fbc2a2249bfb7a23793b21cdd3368fc11771c9a4b9b5eb112,
-  0x38f952590eec1954c2c65d9396cd04b09d4acc1c985c7c1eb467934686ae9e49f,
-  555487866,
-  0x1befd546730645320c04a0beadf15df31bb2ce8190256f9159b60a754ed618bec,
-  0xe0e42cd7357236f3378793853987e6d7ec040f5633da0d4f2b1922fa3692faaa1f,
-  0x1c948e6228c5047d0ec4,
-  0x3a5a8d75a7f2f89a28721355129daab8074443f07fdfa5327f203d2ab7ab7df0e39e32684,
-  0x6dfb2ce89e27bfb47791905e771da4e38c76e27c38826af8e24f,
-  0xe2c5f9f49827772ffc1d9dc11b87c,
-  0x25de3b3434e5649b4fbedf701a685da3862b4bd374ff3074b26da3d047ad9893e750f8385f37d98,
-  0x1b6f9bbfe8e811e9644ca36841a866eef,
-  0x10ca9ccbffe511dea9d29b42fc626c375,
-  0xadcfb38a61d4]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_34 : XiongPacked.checks case_71_34 table_71_34 grid_71_34 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_34 (x : ℕ) : caseMatrix case_71_34 x = Grid.eval 71 grid_71_34 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_34 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_34_1 : caseMinor case_71_34 case_71_34.m1 = XiongDet.ofListMod 71 case_71_34.d1 := by
-  apply Grid.minor _ _ matrix_71_34 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_34_2 : caseMinor case_71_34 case_71_34.m2 = XiongDet.ofListMod 71 case_71_34.d2 := by
-  apply Grid.minor _ _ matrix_71_34 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_71_35.p.Prime := ⟨by decide⟩
-def grid_71_35 : Grid := [
-  [202720029469,211000,0,4199462,0,52,0,673072662,53,3118,0,0,12084,0,0,0],
-  [0,0,0,202720029469,211000,4199462,52,0,0,673072662,53,3118,0,0,12084,0],
-  [0,0,0,0,0,0,0,202720029469,211000,4199462,0,52,673072662,53,3118,12084],
-  [66078375549500,254035011,0,1090658355,14,17942,0,249229029934,8982,3939629,0,0,1514809,0,13,50],
-  [54014064537157,805843224,0,53033473,4139,11077,0,4366467332,17714,209210,0,64,2362902,0,8,39],
-  [53013252482049,873350180,0,791021112,12611,14354,0,30719943195,15930,2168329,0,54,1977912,0,17,68],
-  [42967895507238,943980863,0,823405351,2571,7696,0,56441972796,4370,1714970,0,40,1770549,0,4,9],
-  [56119001624091,355811597,0,186597653,11846,14661,0,288668792067,17216,725292,0,42,4531229,0,7,69],
-  [28686391390004,637681961,0,151733046,1826,5390,0,245468304909,10246,3682869,0,28,3084595,0,11,58],
-  [39587087125318,1126633767,0,69740070,11838,15889,0,90953418515,4066600,1638401,0,40,371659566,28,8975,17695],
-  [5506215906575,523635992,0,943468604,2353,11069,0,185539374902,665644,199996,0,27,253902896,41,10247,4663],
-  [59558563289872,4196115,0,120005175,8468,6660,0,262113270564,200996,2038837,0,0,671230470,39,3100,12314],
-  [5747539655219,874264595,70,204879407,11075,14086,0,78368610577,1973038,12331,0,57,756624660,0,12563,13845],
-  [17790058630974,71511837,14099,823992320,13880,13597,0,43187190082,3149072,2228779,7,45,621232913,11,1040,4124],
-  [40743218790687,268775721,12096,758322715,5149,1340,0,262328760085,3015183,4470587,46,18,875629382,63,11268,8772],
-  [0xc0e1f40134132,288584910384,15170,284258339891,6948,470081,0,71713676074037,213052,924982553,23,61,138216214,39,12805,270],
-  [0x44290b3e1f2d37,4615911732,294,81873480459,5157,1058315,0,40923121658662,4009749,68363791,4,52,556539169,54,17672,6182],
-  [9865042266886404,52548615441,11836,112142715203,3604517,1515574,0,19830168171806,81970,406466816,42,1860,70392612,45,17,16133],
-  [0x423d063b081e0c,61173274673,10786,245050848033,1180964,3349806,33,23347912848929,4005181,203167540,61,321,775693584,10,12840,7972]]
-
-def table_71_35 := decodeTable 71 [
-  0,
-  1,
-  71,
-  1,
-  1,
-  1206526798,
-  71,
-  1,
-  0x61abfce39d41a48ca0a1,
-  0x66053fa552caa4b9e438,
-  427531991868318,
-  0x1e8934114c527bb4bc27,
-  1,
-  0xaf7a1cd3d7799655e8c6,
-  71,
-  1206526798,
-  0x1185ad5675b39cf2d54ea46032bd2518f,
-  0x5bd2dbbdbc0152645f9e00a3da42bfea,
-  0xbbe18de28789ce894da62a9b6ef08,
-  0x203f6129b9ed554b3708045cd5adc4f63,
-  1206526798,
-  1,
-  0x33e41e42ef72566693d4ca843a4a3,
-  0x11c0f2b927db10a5dd995e622633316b7,
-  0x61abfce39d41a48ca0a1,
-  0x1628294765c6b278b6fea445bff967d5a78ebb5,
-  0x143ec2655816790473ce2ad9efa0b0,
-  0x5e0915dff80fa568ab4c1afcab795c7840c41a,
-  1,
-  0xd75eeb4e4efa6cfd3d42743d88ab1af12462db1,
-  427531991868318,
-  0x18bf88c31a0a93af173e91ccb4489c7156c6443dd4eaa22a3a,
-  0x136985e5a348663dc2df454a82def4cb19ad47091a3f2a53d8,
-  0x1e8934114c527bb4bc27,
-  0xd275171343820dba9bce2bb35a9e5759effe53e8c0c6,
-  1206526798,
-  0x66053fa552caa4b9e438,
-  0x8ea998e91d8f33108caccc5891238aac28fb67db0f4bbe39948e,
-  0x49fa57947d5729b99bec6c13d7c607f8831d19a625cfd,
-  0xaf7a1cd3d7799655e8c6,
-  0x12454d29d9fd2574d8bbc26d9f065f97d53c88f0a266a5677ff93,
-  0xc6c7690625040cb00e49eb9062b82dd7cdd67c59e09b3202ef48,
-  71,
-  0x91df3272a9ef54df693409a87daed38e4e4bde7a001eec6d26c2,
-  0x1e8934114c527bb4bc27,
-  0x6ef147b62ea3f37f5f10a8c18b058c502e29a13c9091e7b73dfb,
-  0x28b758224a1bb8c180e4db265aa6b175e983bf90683d3,
-  0x6c05f714953cd45916086a518b51150d42c0e9401ec83f6ab26,
-  0x1185ad5675b39cf2d54ea46032bd2518f,
-  0x25aca93d691b0f0997c8b05b37cf9fb0996b2b82f294cb61716550c781c6,
-  0x3dcdd7350c11e5edecb98e122275a297840a84303c0b3947110e01,
-  0x5bd2dbbdbc0152645f9e00a3da42bfea,
-  0xaf7a1cd3d7799655e8c6,
-  0x9a2fb4ddc8bbc07fe0a0ff0ac9009afc599e5af7f0723086418982cf5dac,
-  0xef05d61f45ad7f18a5202b19a0838864c5fd3550352a133759162,
-  0xa3326bd154cc8c3f2c6d67c9ea5475eaa9d09079ef6eb00201a0,
-  0x61abfce39d41a48ca0a1,
-  0x203f6129b9ed554b3708045cd5adc4f63,
-  0xa7d7cc5b6b38fc76946119004601367c2d9cf9041448a39ed8797279,
-  0x2893755f4f321a8d4fab47da6657d75b02003083970ae3df0e6a43c3df69a6d22,
-  1206526798,
-  0x59708333868bfb0d8bfe79faaf671dea6dfeb166be7b8a71baacbb5abc3cb310,
-  0x1340079dff60b2f749f11c5be8e3f0e11527398a870ca4fbb42d6bc2f9cb555d1e2,
-  0x66053fa552caa4b9e438,
-  0x2052b111d7feda4854ca5b35d038bf71730e663f749593afe89bd8971fab492eede8289f5f,
-  0x36ac58d8bf1734cbb00b61c8b4f835b56c6847449d292bb088d9,
-  0x33e41e42ef72566693d4ca843a4a3,
-  0x2e9a0bba76d011b3a6166cc445f5b17edc22a73257cabcc10b39ccb2dcedf802d92f1c7eb26f7e8,
-  0x5bd2dbbdbc0152645f9e00a3da42bfea,
-  0x11c0f2b927db10a5dd995e622633316b7,
-  427531991868318]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_71_35 : XiongPacked.checks case_71_35 table_71_35 grid_71_35 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_71_35 (x : ℕ) : caseMatrix case_71_35 x = Grid.eval 71 grid_71_35 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_71_35 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_35_1 : caseMinor case_71_35 case_71_35.m1 = XiongDet.ofListMod 71 case_71_35.d1 := by
-  apply Grid.minor _ _ matrix_71_35 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_71_35_2 : caseMinor case_71_35 case_71_35.m2 = XiongDet.ofListMod 71 case_71_35.d2 := by
-  apply Grid.minor _ _ matrix_71_35 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_211_30.p.Prime := ⟨by change Nat.Prime 211; norm_num⟩
-def grid_211_30 : Grid := [
-  [217936777256,5439615,0,3817016,0,72,0,302410640,65,43185,0,0,52316,0,0,0],
-  [0,0,0,217936777256,5439615,3817016,72,0,0,302410640,65,43185,0,0,52316,0],
-  [0,0,0,0,0,0,0,217936777256,5439615,3817016,0,72,302410640,65,43185,52316],
-  [0xb56d1843a87d,2450221365,0,2407541914,18,44547,0,224878818478,51073,13409643,0,0,8679005,0,34,64],
-  [0x69571bc4857b,2753474080,0,274217106,53676,21002,0,524044934606,16476,1920171,0,29,1411591,0,78,71],
-  [528654112430,2305193807,0,1651796663,26925,47523,0,74595474450,8092,9556544,0,60,7081393,0,197,156],
-  [0x8b4c1bbc8ab8,1376458862,0,609632052,34638,3698,0,263013384776,22795,11826081,0,47,11217269,0,144,205],
-  [0xbc38b24aa5b5,253841408,0,1769555608,17237,3677,0,855498576934,31787,11320362,0,189,4011419,0,32,41],
-  [98098037746726,2468788486,0,222801153,13662,24663,0,39839741465,10428,8265500,0,181,7355050,0,0,88],
-  [36783766007927,1154562059,0,582644895,40131,22465,0,225313630103,1320057,11734891,0,48,3280096106,204,33991,37462],
-  [62801812213542,1066378683,0,3257187947,19919,3203,0,97705236816,8244280,11649437,0,66,1873871616,53,49336,44622],
-  [0xd2c5c09e92b6,2083500428,0,1143804854,41216,53299,0,806693253563,12807461,6246595,0,119,929348911,166,5483,13432],
-  [0xbc486da42849,2987752873,210,3376059832,44170,20075,0,513357858346,8407603,6198611,0,169,3247781387,11,11184,1605],
-  [54404458592936,711331361,713,272443993,16643,16189,0,354742905094,12166249,5607257,182,192,2735985285,15,47565,4270],
-  [0x6eba3e43b886,1040779621,32008,3339614829,44235,10499,0,113039677389,8167976,10961461,192,114,1253232581,201,32831,29896],
-  [0x8205c5a67a9a1a,428612078735,37282,251091791401,14284,9598157,0,0xae734f210fa9,10918449,2474456214,113,80,2292040822,39,49563,9475],
-  [511395610856263,501367210524,9392,713474581930,27818,6890045,0,84126536782936,11634727,111789577,111,141,713438640,135,46952,16387],
-  [0x92502965c1928b,242264512693,3963,337828514353,156331,1608008,0,0x7c5f137379a8,3714122,2638782073,99,46618,305180480,159,35273,20405],
-  [0x513b77872d28a2,314343867086,1989,389402660150,11822377,5355373,128,28758190116468,8338829,2840638277,143,34085,1076740762,61,47889,5720]]
-
-def table_211_30 := decodeTable 211 [
-  0,
-  1,
-  211,
-  1,
-  1,
-  337364312207,
-  211,
-  1,
-  0x9d0d7076a8c69c3f3bc7d5f2c,
-  0x3a553adbcd5e89f4ce47f314e,
-  0x2bedc261cc9455b3,
-  0x9798db3b8c4a1617038542ae6,
-  1,
-  0xea4f9edd86c5a249d070e74a0,
-  211,
-  337364312207,
-  0x325ebc12928e41d59645d79b54a3cef9b869e55c6,
-  0x2eae493cde2d67051258a27bc3cd27259f590d62,
-  0x123e283fcc70d82b3f390a2c401b18db5c362,
-  0xf40df2cbb549e44e61e488c99909cbaaac66fb4a,
-  337364312207,
-  1,
-  0x2f55429e58f3b079bdc99eb3187b166a11284,
-  0x34dabd5b2067b1237a6f9284368e31ecf4fe9b527,
-  0x9d0d7076a8c69c3f3bc7d5f2c,
-  0x5bbc9d994d1bb7b38266460bd275be46d1366c6792a6061a,
-  0x48f90184d76563b7b655b7db14f46b4249408,
-  0xebef4c7d1afd6acfa773ba29d4bf488b0a31851e31900c1e,
-  1,
-  0x184e9fde6e8885a8c892926c9c882ad283138105611a0b114ea,
-  0x2bedc261cc9455b3,
-  0x7ee40d7b4d5ebdc6578b9c455a806c4c7ab3555e237d0d24f11a0fbe0c6172,
-  0x1524d386209b20c689b1b39c2aad771919f5eca765b412650f4fdf36c21b11,
-  0x9798db3b8c4a1617038542ae6,
-  0x9efe273e9205af3c2e4b84da90a3530e9555fd7b9e50a08300bb37e,
-  337364312207,
-  0x3a553adbcd5e89f4ce47f314e,
-  0x392d01d509e4a610367ab539231d08eb8f12176b14add7c5ee971927ee32691bd4,
-  0x33fa8c34afeca9461531a357d1c18adec546a103ccedcf03f978348c,
-  0xea4f9edd86c5a249d070e74a0,
-  0x464030dce8a1b933ee210c4e173a770c89b6e06550fd973075918db2a3b8f295bb,
-  0x5b5e206d7662d3b4c650d080d51c14703d687c8e80a91aa5ed50784357bf4d9d58,
-  211,
-  0x3483f2364f974ea4d6a5309c39055b1082500d0c88b87bdee2a361350dfe2f65e3,
-  0x9798db3b8c4a1617038542ae6,
-  0x4a9c223e26ed34405cff72887139ad4b36e631b1a62b877f279ac26ab214e34dee,
-  0xb41c5117be8a02afb30d0bceae2ebfe5f50776ca3914dce36318b375,
-  0x30e498db91a1d7fb84a094c0bd27449ba4f0acc29819405a2190be4591e85f3100,
-  0x325ebc12928e41d59645d79b54a3cef9b869e55c6,
-  0x175dc5d6dec444e7e36f9d4f58a40ede1f39fabe7e75a637c7792655f2e811453ee43420e3c,
-  0xd3d776159fd9c42463941a32d6b8523be411604c5c2866efc1a6dfe423c16392122,
-  0x2eae493cde2d67051258a27bc3cd27259f590d62,
-  0xea4f9edd86c5a249d070e74a0,
-  0xcc7d7f4c4717c6678fc0416c0419801f0dc72ff9eb2ac16bb617eb23b2c352a3135cab38837,
-  0x21fec114491418fee2c9baaebddbac51c340faedd45a2c51272e3a14aa63fc3d26c0,
-  0x1fe256bb8c12c3b18e66abcd848e3d38dd764caab8ced6d4d35a84c232fac4981d,
-  0x9d0d7076a8c69c3f3bc7d5f2c,
-  0xf40df2cbb549e44e61e488c99909cbaaac66fb4a,
-  0x2e3032b0725ea0402458f5a9f40561ce46c906d7c915ef76019487fdcfc7b0b8f09f8cfc,
-  0x1a620d906960615db45df25d085b9a1e37989b41c5ad23d9934b58f434a9ac36bf491bb54ee399e4c,
-  337364312207,
-  0xfb647178fde2c54cf5caf88bad03300be13b7dbd6e8e558bc103a0d5d8a10a5e8a996925899fff2f2,
-  0xf171861a54b2f543c680a00039a2a59b73cb10a12474ea33426f16abcaa366ea0f4a87c8fc331886888,
-  0x3a553adbcd5e89f4ce47f314e,
-  0x299ff5908a09bec33f69050a759d72808893cf29a4feef886d32fe22b6f6aa10a8cf79bc55731c248c3632963ad81,
-  0x1661891fb16b3d702f656c5b5c7f40e1aa0dc97b7bbb2134da44edf5219d918e63,
-  0x2f55429e58f3b079bdc99eb3187b166a11284,
-  0x1668c8a88b2abf99247b59a99e868d013fa3a57787fe1842aa1ca4a81b75b840e6ce9e994d646d420639f6e25d677db3faa,
-  0x2eae493cde2d67051258a27bc3cd27259f590d62,
-  0x34dabd5b2067b1237a6f9284368e31ecf4fe9b527,
-  0x2bedc261cc9455b3]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_211_30 : XiongPacked.checks case_211_30 table_211_30 grid_211_30 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_211_30 (x : ℕ) : caseMatrix case_211_30 x = Grid.eval 211 grid_211_30 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_211_30 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_211_30_1 : caseMinor case_211_30 case_211_30.m1 = XiongDet.ofListMod 211 case_211_30.d1 := by
-  apply Grid.minor _ _ matrix_211_30 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_211_30_2 : caseMinor case_211_30 case_211_30.m2 = XiongDet.ofListMod 211 case_211_30.d2 := by
-  apply Grid.minor _ _ matrix_211_30 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_211_65.p.Prime := ⟨by change Nat.Prime 211; norm_num⟩
-def grid_211_65 : Grid := [
-  [235310528690,3887265,0,4093470,0,173,0,2938729791,93,43790,0,0,4397,0,0,0],
-  [0,0,0,235310528690,3887265,4093470,173,0,0,2938729791,93,43790,0,0,4397,0],
-  [0,0,0,0,0,0,0,235310528690,3887265,4093470,0,173,2938729791,93,43790,4397],
-  [83116813397321,2494584376,0,2070742939,209,42007,0,583151060160,25983,9841502,0,0,9507531,0,72,192],
-  [0xa8ce8d219c3d,79654746,0,2562208577,49968,41818,0,482889901429,7978,4932502,0,18,6890825,0,145,151],
-  [0xc764b66e65c9,1493739341,0,1980514756,14403,37955,0,737130140170,8341,4635987,0,148,5656686,0,62,50],
-  [95396681616295,3294783541,0,3207901981,10857,33395,0,11937082054,42550,423078,0,111,11895235,0,54,144],
-  [0xb330a94a1ea9,2039043373,0,2803415748,38912,21650,0,54048242496,53526,12494659,0,40,10034601,0,76,19],
-  [32583089658468,111221120,0,354774820,19493,7312,0,722003575096,13109,4211911,0,20,5021027,0,185,81],
-  [51256891608507,1681444240,0,547382586,6440,42077,0,208047315385,2713737,475075,0,38,1572737844,104,8490,15236],
-  [80914604887657,2274993965,0,2772749240,38866,17947,0,421019742222,12885457,5468877,0,104,39287376,122,24771,53924],
-  [0xcd31cb3f73d2,1926131117,0,2425490069,17084,3622,0,351182281387,8229560,5053978,0,96,2084061288,143,11278,38229],
-  [0xaab9c34595af,873549834,210,2084066133,43606,18313,0,597525032627,1873433,6951730,0,82,2539363474,164,19062,7741],
-  [27068940190662,2160932390,4164,2714939550,36,49157,0,741639033903,12954204,5031367,193,18,2462544681,198,11536,35492],
-  [6216203018602,968508178,6661,2891167770,15903,46374,0,31109042577,729679,11441840,129,106,3027249166,147,51318,31091],
-  [0x93a9642e7d656a,449244958090,17771,163734265941,35203,9332274,0,0xa9953b8c8cb4,3302457,1583106889,107,183,378297771,154,12406,29003],
-  [0x9f8d0dd23165a1,819350577604,47229,475367371807,50973,5871381,0,50060001809316,1853026,840677544,4,10,3241547112,131,1369,14619],
-  [0xc052664892c0b9,473180839070,7513,113533042095,1085394,5736380,0,0x7e685c0ed281,6768145,2789829760,152,49412,1311952018,84,913,22894],
-  [0xd2686e7814975e,435345593293,43146,87586405469,3542151,7678284,22,93952446515867,4107680,1779895151,57,52053,3166116942,204,46097,16969]]
-
-def table_211_65 := decodeTable 211 [
-  0,
-  1,
-  211,
-  1,
-  1,
-  384268219650,
-  211,
-  1,
-  0x138d290f529dc9c356361fa6d3,
-  0xf13ac16d5afdeb2ee3d0ab733,
-  0x31df719a50cc005c,
-  0x12019e4d02ce3f40ea9c49e172,
-  1,
-  0x263991f4c8399cdb39452881e,
-  211,
-  384268219650,
-  0x3d496abe6c9fb3d106a71d5308861165ed4a1f2f5,
-  0x37e4ab0cb0c3c1f0470e14b7862bef89055b28d95,
-  0x4b6fbdadd00207039fd259bf2d1b541843483,
-  0x37f454c84a9b714dbb18c7125836cf868f633b92f,
-  384268219650,
-  1,
-  0x5a3a31ea0ee8d7d7ec0ab50ab97cdad423486,
-  0xc99e036a1248afccfe873dec7675710cc8cd0f60,
-  0x138d290f529dc9c356361fa6d3,
-  0x17b5e1eb12b86cbec20d4895c421bcd92bf32b5fa3006203e,
-  0xbd5700bb63d89e25bfd6503e0af320d75ec4,
-  0x1c29b527ea727aac5a20d6c3dea1fc63dd3a0c270d05e91a0,
-  1,
-  0x588c607472516e058ef195cb4a414cfe64cc1189ceb7650ec2,
-  0x31df719a50cc005c,
-  0x7130577c65a77e916be83beb0c66316ad26e997150c0d76c49a4740d8972c1,
-  0x1bd0d8d045886c1296d36eca42bfc0072d952ef4321c8079fed62ed75a53df,
-  0x12019e4d02ce3f40ea9c49e172,
-  0xbe76d3ad2fba1f3807226135a9b13cbdb7c3928991c355e61c158819,
-  384268219650,
-  0xf13ac16d5afdeb2ee3d0ab733,
-  0x26cfde347c19570a0c7cac37060a6b9ee29dc36f7049b3aea5411ae32bfdcd43cd,
-  0xbeacd4c1b8dac6ecb2a3d35b4254f26c1a57baf2de08acb7cc073ac7,
-  0x263991f4c8399cdb39452881e,
-  0xa19a43a5ba7685b37c85e4431fca4e615784c11ab8cb67579704b84aa9c32205c,
-  0x4e8acd9c657a2844975fffbe6f499b4d823ad7c1bbff06db209953e5bb7234dfb,
-  211,
-  0x34e3bfd1cdb358675e4c0b2fcb3012e05d0cab36cf040ddfa278bbdd519a0e5cda,
-  0x12019e4d02ce3f40ea9c49e172,
-  0x5722feadb02e46eecaa50c350a35b4e63ef92a20fdbbb69a4c5ed99d4ae8d0cc13,
-  0x2af08c0bdb5be2b331b8881156be15972b66761b0dbd69c764e0fda4,
-  0x1d4448c8c8ca842adde20f9ff0765dc24dfc0d8f6971d8ae2a100e1cc75c543e03,
-  0x3d496abe6c9fb3d106a71d5308861165ed4a1f2f5,
-  0x1b7d8e967a927817affca620c93c3757eb5ee4223cc113b980a555b4ec088763063603b11b14,
-  0x36bfe88a061bab7ea2316ebce5f3f13d94428c6db7c9558414cb0d6aad8be4ba1868,
-  0x37e4ab0cb0c3c1f0470e14b7862bef89055b28d95,
-  0x263991f4c8399cdb39452881e,
-  0x32d891c2fd36c62337b6821e2af64aed9ae36a497522a1da343a114929f28f5ba83a5fff773,
-  0x412066ef772eacf83834c60d359119918faa51efebc1d1eed0c4f3a5a4c18792924a,
-  0x23b27149804f1b40b7dbfa484b8a7d93721eec7c150ee011b9588e5666125f8db8,
-  0x138d290f529dc9c356361fa6d3,
-  0x37f454c84a9b714dbb18c7125836cf868f633b92f,
-  0xa74142bdc41f8f11c343106d2f89295d35aed1363965ffde669affe98b42775968bdfba,
-  0x10562eb2cea4ef460fa5356a542c356884dbf40d9c48724b80469923d7154f70ec2f99a774b6e1d093,
-  384268219650,
-  0x5f2942869f09394ee92b8608b2e6996b8ed840240dbd82fb84bcf2982dec7285be743902ffd6cc15f,
-  0xd7d567082bb360fecc459f2e26206e87f48462b82e480c1639213c159c601485ce145f1aef8e2413385,
-  0xf13ac16d5afdeb2ee3d0ab733,
-  0x41aad1a25cbd6fcf0600240528a07458e5fbb5f5fcbdc6821537cf3cbd593cc47ab03705f6bbc105a91e345f89292,
-  0x576b70e970a8f2f10b32a93add23a01d819510d5f1462b0dbf8d3d5822ef06bfdb,
-  0x5a3a31ea0ee8d7d7ec0ab50ab97cdad423486,
-  0x147659a55abd97314681ca840c16085dce215d1e7c9f188e3313537f940033e5000342c453b5f1dc072cecfae89338684ef,
-  0x37e4ab0cb0c3c1f0470e14b7862bef89055b28d95,
-  0xc99e036a1248afccfe873dec7675710cc8cd0f60,
-  0x31df719a50cc005c]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_211_65 : XiongPacked.checks case_211_65 table_211_65 grid_211_65 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_211_65 (x : ℕ) : caseMatrix case_211_65 x = Grid.eval 211 grid_211_65 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_211_65 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_211_65_1 : caseMinor case_211_65 case_211_65.m1 = XiongDet.ofListMod 211 case_211_65.d1 := by
-  apply Grid.minor _ _ matrix_211_65 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_211_65_2 : caseMinor case_211_65 case_211_65.m2 = XiongDet.ofListMod 211 case_211_65.d2 := by
-  apply Grid.minor _ _ matrix_211_65 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
-section
-local instance : Fact case_211_100.p.Prime := ⟨by change Nat.Prime 211; norm_num⟩
-def grid_211_100 : Grid := [
-  [100489561628,11154379,0,4154895,0,178,0,1790278467,15,22827,0,0,52898,0,0,0],
-  [0,0,0,100489561628,11154379,4154895,178,0,0,1790278467,15,22827,0,0,52898,0],
-  [0,0,0,0,0,0,0,100489561628,11154379,4154895,0,178,1790278467,15,22827,52898],
-  [0x6e170ca31333,2837810434,0,2451801743,26,856,0,378880177721,6511,3279754,0,0,8851273,0,165,135],
-  [0x9d2615be533e,2259556813,0,326454540,2356,37484,0,391134359444,4496,7428264,0,140,5576140,0,149,152],
-  [46585895300214,2607960385,0,691079971,38490,7488,0,203769125465,13694,6212100,0,153,8350831,0,202,206],
-  [89106491445667,429589040,0,593663697,16420,13616,0,123449095798,3927,1149185,0,175,8308024,0,138,78],
-  [78626760060196,2706005286,0,1868915475,29554,51656,0,668205793180,30613,7882532,0,54,4542302,0,178,48],
-  [0xca0c11150d63,1808481957,0,2326311060,33439,1189,0,117749937675,51271,12039427,0,6,10852404,0,194,78],
-  [0x844694d17c10,1167084303,0,1749754447,2195,47031,0,634787995424,13723985,1159516,0,82,2946145483,47,34237,19747],
-  [0xa7adb93e69a9,220300739,0,2861905951,37937,10851,0,183447828026,11403270,13090211,0,63,2993511287,5,8824,13668],
-  [95908351775353,478619714,0,996113153,32461,17211,0,542115640990,4419455,11715009,0,17,2538144414,38,20935,14971],
-  [0xc0cf7cb94660,542989920,210,2002780203,16775,45235,0,792263695011,11774266,9388386,0,188,969256126,122,4731,45313],
-  [30512228818089,2036143246,51753,3218101161,45641,48798,0,32606292296,433964,11976358,71,39,1175494421,76,3025,18716],
-  [0x68022f6e0022,678336455,12649,1399957685,37067,26430,0,213281248968,1718819,11958040,12,94,3461423114,123,42265,10356],
-  [0x771491c3c3c0a0,525739696271,28455,881369697222,30635,6826857,0,94860271290809,1773724,1947956604,109,45,626635582,36,33232,42640],
-  [0xc6c0c66b704335,135498385934,37735,528875283407,21644,12429332,0,0x881ab34380b9,1923722,2595181674,36,136,2630783555,197,23885,10873],
-  [0xc48ab64e97a3a9,224891324533,46913,14030218614,13264078,13535124,0,0x5c0f566e597c,2712003,2990613622,174,18245,896163418,174,40386,4142],
-  [0x532732972b4ec9,88352769120,40853,365248254309,4870280,12880142,132,0x958d0b117d29,12169139,35830158,22,36659,118768533,124,52757,24875]]
-
-def table_211_100 := decodeTable 211 [
-  0,
-  1,
-  211,
-  1,
-  1,
-  118758145648,
-  211,
-  1,
-  0x2fb5cfe844166840a740cfc0f,
-  0x93beb97c2ce2fc8ed36e26cea,
-  0xf3f345fd80d932a,
-  0x131b8787ce0a7053684ffb328b,
-  1,
-  0x3bcd31bf154c86552442ff64c,
-  211,
-  118758145648,
-  0x28b105963647e391c772733b39b90bfa7f8477434,
-  0x3a0129254091e3325e0d3fffde922bdd0177ddbb7,
-  0x2ddaee9bfc2f58da5ac7c02fc002e2d685ff4,
-  0x2853b33d096256e905c9aabbc59eecbb75774c213,
-  118758145648,
-  1,
-  0x5fa6b9da673632337c8946a0e58ea6c833fc7,
-  0x1e3ada3c3f6f349ecbafda120e89e2e3a73c140c,
-  0x2fb5cfe844166840a740cfc0f,
-  0xe8599b5289d146e46376cef0e9f85bfe4752c575755b913e,
-  0x12bc5627ad6800d0281146f05e89cccf78b08,
-  0x1de50d8cbd56d2a233c653c77c0ada7a18ebef018f8024f0b,
-  1,
-  0x18592b474952e220cbb16d4d1db24b0b551117bcd9efcdcc57e,
-  0xf3f345fd80d932a,
-  0x351deb89548a45433bae7eb3ed548d9dc99f37322ff512f081b78144c2570e,
-  0x1be1e5e9d82a605af63655a78393f1780ef1b97ede14200b670e6cea95ffde,
-  0x131b8787ce0a7053684ffb328b,
-  0xc5a89c968c91f90cebafd2eecfca5d38e4c137fd5c93aac6cd011f8b,
-  118758145648,
-  0x93beb97c2ce2fc8ed36e26cea,
-  0x448fcf1a9f4fb1780d140e56f3b9d78b051529fa576d3e93dc47e01623bed72ca3,
-  0x896b790c44daa3ef3c4824ee05b5ebf1f052cd7d91441f036831706f,
-  0x3bcd31bf154c86552442ff64c,
-  0x23bad42a000d774776eeb2cbb3fa0468115ca4bda8e1fa873ed3470a65a07ccf8d,
-  0x32f52af2facefb10001f2806fd3b637323188c08a249eb2c5d186150c6a4572a79,
-  211,
-  0xdab75776a7f950b3cb81108ee348125134141769bd42d19c3805d9d1ea6464685,
-  0x131b8787ce0a7053684ffb328b,
-  0xbe958216386b35ea1946ff5fa7967ed4e05fc71c75ff25077a2d84d53e7b64d3,
-  0x66fe9fcb24682fe569c8797a5608b16d59e8d68c7681752fb5030c8,
-  0x3ad81f0c9fc886b911eb98370d2c51b9427a72b78c67348bec0ee479ec8177bb68,
-  0x28b105963647e391c772733b39b90bfa7f8477434,
-  0x1cb887f2c0f92bf8295ce95c56887851bc8bbd2e2ebd1d7dcf82131f363e3a28ed50a242d73d,
-  0x2147c7d66cf09dc55c8b614ba1e05858b61353f2dee0ae86dab5945e4acee3534e88,
-  0x3a0129254091e3325e0d3fffde922bdd0177ddbb7,
-  0x3bcd31bf154c86552442ff64c,
-  0x13f0dac0630b0a8d32e11552283f8457096ae30a68578c853b7d4c18c043b2921334f836e2ed,
-  0x4510287abc83af9dfc4a54b5c3cd277ea2c640730d8f5fa92ffb225be1c00868effb,
-  0x16fbe38d5f6c504b02f0d99166f0ae5681d0521e6109d1acd99d3d486421741a26,
-  0x2fb5cfe844166840a740cfc0f,
-  0x2853b33d096256e905c9aabbc59eecbb75774c213,
-  0x2e6e3ac1e1c8d807ca3de42aec4b5de28d309ff11873f32353a5a5338d70cfb4a2097264,
-  0x8c642422d89f4f68594244268c742cf4073694b54bb571794a884ec62a2a9503098ed89d37113a973,
-  118758145648,
-  0x463ea36cc5724c82c50f2dc60ce0a1affed37d2cd069d620cfd577e1482086bfb9a6ec38a1e001ba6,
-  0x6535e15817b62a411574004f6ef1cb2ec4cd13cb799a61feb7cd2ff8c3bc7b5d8edbd2562a35cc45e4e,
-  0x93beb97c2ce2fc8ed36e26cea,
-  0x268f4e9acc4e8ddde665f599276b904591a6763e83ec55a05dd8385b72b1aad7e659b826aadbdb2e2b56a870e66b3,
-  0x39609b2ac3fd30d09d562185acf47e196955aabf859a6598e5d86fe74246a47e11,
-  0x5fa6b9da673632337c8946a0e58ea6c833fc7,
-  0x20d49123cb99063ad9f7b12357310f1632cfb69b26f94fea7ca05fe20cd847f380036598afba0a2ed4efccfd63557d6b5aa,
-  0x3a0129254091e3325e0d3fffde922bdd0177ddbb7,
-  0x1e3ada3c3f6f349ecbafda120e89e2e3a73c140c,
-  0xf3f345fd80d932a]
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-private theorem steps_211_100 : XiongPacked.checks case_211_100 table_211_100 grid_211_100 := by decide +kernel
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-theorem matrix_211_100 (x : ℕ) : caseMatrix case_211_100 x = Grid.eval 211 grid_211_100 x :=
-  XiongPacked.packedMatrix _ (by decide) _ _ steps_211_100 (by decide +kernel) x
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_211_100_1 : caseMinor case_211_100 case_211_100.m1 = XiongDet.ofListMod 211 case_211_100.d1 := by
-  apply Grid.minor _ _ matrix_211_100 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 8192 in
-theorem minor_211_100_2 : caseMinor case_211_100 case_211_100.m2 = XiongDet.ofListMod 211 case_211_100.d2 := by
-  apply Grid.minor _ _ matrix_211_100 _ _ (by decide) (by decide) (by decide)
-  decide +kernel
-end
-end XiongBridge
-
-namespace XiongBridge
 
 def ref_1_0 : Reference := ⟨refSeq0, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_1_0 : ref_1_0.valid 1 (-24) grid_71_1 := by
-  exact ⟨refEq_1_0,by decide +kernel,by decide +kernel⟩
+private def validated_1_0 : {r : Reference // r.valid 1 (-24) grid_71_1} :=
+  ⟨ref_1_0, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x120d2e3062c085629d88093433a697874af4d9e0c90e135a4c9172e4869f804958308f9612248e12554ec8b24e949894051a1964382bb00e083a482592e5ad892c503c51336b09b81c98b347111385567c23e06b18ba4294e177694db5780dd8022a57270e0e1b352c059d28e06225438d915ad473108263101a7c98115041c54411aba46b4f0582014854ce983c0ee8c20864800074021aa7edc33f06e633517040a712002a07a6132140a80b518adaa53f0600e02e4fb44480123462cb9488e18bb743838e226901e4f1854528fcc9f1cc973c009df012228b1a52800002630000849d59f74f9e007261b074cdc5ad469521b4a20e227c1943b6c7c42e2eb96250001380180151b004072f38ad71088551818511d34042c4ad848820e7c85b23088401936480005e0000c42015466644000009c9805e1010414c018700040b34b107894f19e9c52d4a9e0000080000000000017a77cc804489080000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def refs_1 : List Reference := [ref_1_0]
 
 theorem allValid_1 (r : Reference) (h : r ∈ refs_1) : r.valid 1 (-24) grid_71_1 := by
   simp only [refs_1,List.mem_cons,List.mem_nil_iff,or_false] at h
   subst r
-  exact valid_1_0
+  exact validated_1_0.property
 
-end XiongBridge
+def grid_71_2 : Grid := expandGrid 0x804218546c8a5c42848a5e44606a2a4e128254867a183e16625812686a648c5acc2454a094005d3a31d1910a29f199c0d168fac320443224e767a6a205c80420e1c183c5c1e28c1605049a0a220f0d118f2c3742221221426e0c8a0638046684447e384a88b8086818a8b0e0f07160c9017908d0a101b8599978489048f861092170f068f11921a870c1a080488198e2008221e14801d8d228e90929f143e07221f451d07123a420904344241413d043b40432f373c0c0b4c62766a7c1a761a82141e249cf848682110d020cd381039a20171515243c3e127464741a267c685a04548d6898892ad39292923380c0d0b432d0a31093809100109371e0110183f24002a460f0f122c0735161a430b464618184c88401c1436501c50d8e91050708cfc5c8098dc2430fcd09c5084c434e918484ccd18b8285c1c91142458349894d4e201689989499c20513200a1f2433022a4132250a422c06400f256e204e74064828304a460a625c18fc40947041798120d1c8b8287041a2704688838401a6e28006a700a840c083e3a32183448182a508a205c6e90b4f4f8dc0494ec0cdc8c80b818f01d71d08889e0d010c39341b0d030e1c404e2a1c086e860e542e546e3468309038a88020d81518d0905c4059110404ac396810f96148207051da3191298850220919995048ca1111d861d080b179a2210918d8d9e931c0a1d1680800683b6281118173c03291a09392b2806340940082a00430f31240d205818461e505e78088880cc7c942c58c108200991c1d88039e048e068203199b92c0211e375a882e7c51e0a132296a19a968294a28e0f9b071b1d209716898f9f0e0310a10b158d9e858f1a010d22851d13961b0917891e848b8d8c8f990881921d851b90b4321a313a0d5816625a50108864b8b4b4ec28dc85a190d189d06ac0b312d280844325c5a5a76146e42d0c868c4e8356059896940422192e2d2d
 
-namespace XiongBridge
+private def digits_71_2 : ℕ := 0xb003e000512e00501aa2a7201e46c8f22147c7a8047c42a14bd3b824fdb444c699b1105df2f56b048c62cc1b27f008ba7111c1d6e3c09b7a8d82f647df9c325a21744e1a9c5a4552c4aa4c884ce83ab1cfc08856e94454815a80300218576022bd009c68008b622500f198e88d1146409d73d43192814250fa7581c28846ad6958635b186215cab52f40c0060c49718a489534282414c2439c5ca081a6c44f326ce1f3680a0581744e1907cb5ebc0e8d9ab8a60e026b019088110b11400108072f0a800e55a80068003a2cfc5a40105e804002040107402614fcd001a96191003c0292420e9f5c98d8136ed2040c3d1b907108250e822941f1871926401870efa0c0169cc0e34b1f0144b910956680b4881c82e4e30cb32651b121cda301581931f7c4d68c2621d3e8aec03c0659b3f1400a8040c2300565c02b8601f22601c04000f80356ca402684a003b58e4e36008892b28f9a276305a306519ea28ad539a72585902ab580a1c6a1b83a2a33c164d14088f163e18121ad4ab45922610ca11c55da77a8cf044e1c8b78ad0018010d52d0068a004ea00176abc880300199a2600535440220d726e00004c5eab18c49276675db27e9482720b57115e9409a50955a22d1870042bd21646c8b3518844946a915831a999ae4ee093f6d1131a66c44177cbd5ac12318b306ac045006079600bc480646c0415310c006200f9a76004437e009851604e804e149156d1218a3e99f0000be33a2c9448c36518be6ad501822854bf4b081138a20f3c1ade141649d0244440f905a2cb957f057265085f202e34490688ca085e380127a68f306a61b2e80a491c05087814674a0300a8a80380201e46c801e008851f003d402007c42a14bc02e2c8a1872508c088d10c2712d1d947ebe32d5e38b3208406c05661d9c02d4c430aee2bd4e3422d88954c66e29f4316acdbb5448da94cd9f0e3ad14a8549c1236e7c51f6669cb5020191d0cbc11d244101876290af82108b3703151b3e244b568b8684884a19e749460b7d1540b882129538e4c226841924065a08e347211d7040b280065a8c4224a3548ac18d4ccd722240159400f80344ec608068018328c01ea28a01aa734e4b0072c430b6c4834400155a2722d7c68405780063531d76118ae32d1227409d5c5307013580c844088588ac7c0512e4ee00127e01b008898d3300c40082ef802f56b000918c598300d4c430aee2bd4e3422d8894b466a44c086254e125cec39b58d9c1e7eb9d131a9cc1d3250989688d02172f0a872ad41a07459f8b4905ea0810041d4c29f9a1a96191003d6007c000a25c0051540c232b2eae1be44c03c07cd5b294d0943b58e4e3602d0c4354b4d144ea0bb55e44c33344c53545106b93701a8018010892801aa400ac1801a999ae00ae2981e59789646e0a9886189f34ec4437e4c28b02745902ab580a1c6a1b83a2a31406a8a9c80791b23c8851f1ea011f10a852f6a00c008615d808af40271a0022d889400158f80a25c8892b28f9a276305a306519ea28ad539a72595808a00c1c0401ac000c84008110b11009dc127eda22634cd8882ef97ab5824631660de0d6f0a0b24e81222207c82d165cabf82b932c7c0512e0201a8c4224a3548ac18d4ccd7016a621857715ea71a116c44ab003e000512e00ae2983809ac064220442c445902ab580a1c6a1b83a2a301020163e02897010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_2 : @CertifiedMatrix case_71_2 prime71 :=
+  @checkedMatrix case_71_2 prime71 grid_71_2 digits_71_2 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 def ref_2_0 : Reference := ⟨refSeq0, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_2_0 : ref_2_0.valid 2 (240) grid_71_2 := by
-  exact ⟨refEq_2_0,by decide +kernel,by decide +kernel⟩
+private def validated_2_0 : {r : Reference // r.valid 2 (240) grid_71_2} :=
+  ⟨ref_2_0, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x1bc2e91289250d2b688adf8d728e1258228e085a910be00bd88718900b68ab4f461a1cb8e703a12e5e687bd2e6502622549b61510f200031abf6e70e404081a865c21da2205610222f1000664cd3642a80334af5617469420d442563804804915a5d1c10c2173e12f57213904db20e6a30c310c60a7648e382e0558378e58c41415a801880f102af9ea30070f435f00b2c660400074021aa56849918d100882c887071615b8a20a06451c94aa21671d9a4c7e0a202490b57c841223eb54068c2ccb3566c001840d4132e357b434781435c89fb500b89af6cd422f48e80002630000140929f7654d3976ad31308add127af108006b13c584254b86cfd92600d9f82000138018013c600b1b924618e9f101cf2b84c982f2cd41a686e960d370951030d80041c580005e0000c80a920d38d0000009c9807e70033302c905000c4b668347bf8a3990016ac7280000080000000000017a722e003e58e40000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_2_1 : Reference := ⟨refSeq1, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_2_1 : ref_2_1.valid 2 (240) grid_71_2 := by
-  exact ⟨refEq_2_1,by decide +kernel,by decide +kernel⟩
+private def validated_2_1 : {r : Reference // r.valid 2 (240) grid_71_2} :=
+  ⟨ref_2_1, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x112076be32813160430ede02a1eb86095c683064099e36522958a7c9d43d42b9b287c952015ca5e3c8aaa3102f015ad62f07b650e0b0400a50251efce0f2039fac08c143c14c84055af5b3a8804cb8302583a4ce4bc48cf504502b593872c9a9786fd8211ed1885340578284c629032a57464e544b73285bc31ece02f825820778387af8b1439c66453146819e93280c7ac0e340004c01906411190c706cb1a762c2aa8aa939114cd226564a1923a382ae8ca151662e5f9a46ea1bf5e11b1f0c489a12849e9b4c2a09660cd6185e75bad4cb4b9e0034d822af8c904ae000057000006f197ac74903c252bc2b37ec0b282e60c0a4c812913268a340b08088463218c0001e008002293008d71018f13065cecf97606458c24881063ce8cc23d112346e2801c12e400006000403459ebf62bc00000f158030c9d845c31c2400b1ead44dc820670558c06292bf0000080000000000001bc843003e58a00000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_2_2 : Reference := ⟨refSeq2, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_2_2 : ref_2_2.valid 2 (240) grid_71_2 := by
-  exact ⟨refEq_2_2,by decide +kernel,by decide +kernel⟩
+private def validated_2_2 : {r : Reference // r.valid 2 (240) grid_71_2} :=
+  ⟨ref_2_2, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x21b93084e3a408e2101a1d4bb7e8443c00eda1d2c6d28b26146aa8a7db06405121b7aa56b042159b3304183d8c149a80b0619b0455445009c4be706a2408871dc27c0cb025840e3a6271e0f863d2af22ad1896c681b372a601a4abdf1a890c324502610d7424321006a1ab2a2c49f3438c8d3ef1e8170c62355c8038d0ce20bc0b117a7066c621030138288a9bc57660a2b3c640004400a3b86152a474e83001679a123eb14a802216c461155c24a7d8216625aa4029d69e0ef0e9f2ce62b87a4050a3088a098495fbe889573674d5b89285192100c4eb82afa2b088880004090000608de113c195ad64717b10ec5a22041cfbd72f56905c9449754c8fa61ce199000017804800b060065d9b145dd2762e86ad26841ab4eb1aab2500f445b09b36267c0034c840005000024622899654bc00000bd0008ca05ac467dfab0109c2d8428a1f608189e547819700000800000000000142f1cc403e58ac0000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_2_3 : Reference := ⟨refSeq3, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_2_3 : ref_2_3.valid 2 (240) grid_71_2 := by
-  exact ⟨refEq_2_3,by decide +kernel,by decide +kernel⟩
+private def validated_2_3 : {r : Reference // r.valid 2 (240) grid_71_2} :=
+  ⟨ref_2_3, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x19ab4e5a124168862160dd93a1700910106972240acd981a1903a6e5a229370891580e11bc58cdf1218d5b362a71d90163492052191b1005deb80050b112a3173a04ec3922aca2357690f328c211b07c25faa6ae4c2b24491ad42e9f0c890e1933c4961d62da28f8a29b2802d45b87a38caf463dea14440bc364994318c89a3324381962f14d3d1cd57211228d9b366858b541400074012813905146083043f76c439b420c0a26e6e1843eb06221ae88890c2df11310c2410a1c41e262130a88e843717059227e2143c4ab21162c59840063db8600b91ab305518320a00007cb0000821cf9f12487284acddc42cf5aa81ed8c2808c4b0a7414fa02219a3e08cc6430000a80580189a0048f32031853c885a1af74c9c8b3485b158a39ca00b061a5088801812c4000860002c40f560506d00000055f007452305891033300912ae0218a974ec1f384468c8e000008000000000002195441403e58680000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_2_4 : Reference := ⟨refSeq4, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_2_4 : ref_2_4.valid 2 (240) grid_71_2 := by
-  exact ⟨refEq_2_4,by decide +kernel,by decide +kernel⟩
+private def validated_2_4 : {r : Reference // r.valid 2 (240) grid_71_2} :=
+  ⟨ref_2_4, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x22255e5a11670b0aad0e9e014122a309024569e44591a628898098ab5524627dea4530589c847db0126743aa38955132a0c8357488d3a002d732206deaa8224e8b38786b833009936e58ab20e0df2036c0d0034a44a356310ab8498dac548d42b5895b8c18e47b13e3d221863cc2d30e458574393c356f90a61a4dc143af051272a501d6044fb55a94c1644712c42900f9756e80005c012b330d461f64e98a50641a4656c0d363c503b4162c4aa088de1a30dd92d5c18bc1365818f5aa5fa17af84c650350b183098363024e1d10c1016603d92e003060c2ead00e321400080580007aa13a274361273c8c1433ee9207884c2c2185600b68cdbb9865620f62f8b3600006002c00740010979010755ab7af5795184c34602e898a7a4caaf5a4570f5e30022440c0007e000165a107286ac40000032000361dc0a1ea483f0004181066112a222cf2902dd842000008000000000001f8c8a0403e58480000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_2_5 : Reference := ⟨refSeq5, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_2_5 : ref_2_5.valid 2 (240) grid_71_2 := by
-  exact ⟨refEq_2_5,by decide +kernel,by decide +kernel⟩
+private def validated_2_5 : {r : Reference // r.valid 2 (240) grid_71_2} :=
+  ⟨ref_2_5, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x234266c429428bd90158195920e8cbbe224923b52c199644c192a7459230546982d3c34a1036d480c8cedd0519189a64a091820048b270030fa61d18a8d58f953a1810e2c490411f0eed10964092a31234d4646a041c32b08015675f036a20a464ea4bb37abd3214630e0905084b582c41b9228d8a86c85d435010c344c85b853ee2022068a02d58e1e0550617a42e6873789000002a011401f01c3726e179d1ae541788649bb320ce1352805165280b2f02551982cd0c9086cdf3628184058a091047c460b2745c530247cdc326518430a0c7460061a04344d8105208000110400040a4ea280416b38c9913a52904334888a9088ad6070e51a8b570a01d267c8a400006808200e8300f623f5214b395029eb61c8c1a14051f8882f550e3420d9b710c01984e800024000414cfa18a8284000003440056b42b588a063c00cc5ac3e0dc4518089224cbda8600000800000000000090d606c03e59180000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def refs_2 : List Reference := [ref_2_0,ref_2_1,ref_2_2,ref_2_3,ref_2_4,ref_2_5]
 
 theorem allValid_2 (r : Reference) (h : r ∈ refs_2) : r.valid 2 (240) grid_71_2 := by
   simp only [refs_2,List.mem_cons,List.mem_nil_iff,or_false] at h
   rcases h with rfl|rfl|rfl|rfl|rfl|rfl
-  · exact valid_2_0
-  · exact valid_2_1
-  · exact valid_2_2
-  · exact valid_2_3
-  · exact valid_2_4
-  · exact valid_2_5
+  · exact validated_2_0.property
+  · exact validated_2_1.property
+  · exact validated_2_2.property
+  · exact validated_2_3.property
+  · exact validated_2_4.property
+  · exact validated_2_5.property
 
-end XiongBridge
+def grid_71_3 : Grid := expandGrid 0x80084038661222045636802a0a781e262886645a306a5260722a087a0a501e44901ce0dc800ce5a89170d1f219c9c1903100a4630281a112414446c460808320a707cfc90d5b93a19514839f9012a09b87bb1e441132302662385212602c8c647a6c8a664cb0f890811900783058e038b14090b0605018a8a9b01071684831887958d8d8b211a0286968e848c9d0b098381a11309901b0d848e1e061f1fa1130234371d421345023f242e162921152c2e420403064629291e684e1056702c7a668c161880ecc80098f8bc8004e898b03121e0d2c2a1a3c7a7e36628a166e124a743c89002851f39282d2c08180e050d4417243a200a0b23121e461d0b230b081e241b36271e39443c1118411d3d3b0f1f58866860320c22227c303900442848e0f02d1844b41854ec8c58a03070983c6030dc9d18bce0b0c43cb504cc9cd47c7d61b940e98141487430a301f27122722212b231c39401501091f097c167a822a0c126e680072167422a48c9cece92838f9f9c9e9d9f3d3c16417a88824a2610205c2a2c787a141e665c8c807c3e220242741c7c14c5089870f8d4611448a100b8387c44585838f062f18392c2f2c1b1d0d150482504668125e8a886a5a0840546850884894c444587000a508ec109854585044857860d9615159d12869a1f8f08060d9b0f020997218497999d8e11989c140d1a0e820c101414070e948c900c880516071f3832194038411a41104500211714120903053a0e0f7c401c121c2e24387000e0a110b094cc951a0851c85001c188d090e9b0a850f960e2c1a0d2428061ce4c87930b198f0b8e031b130c0b9f20a1208c0b0484948a8d968a1e04971b959f23171b020b221a08900f051f09110a85180d00828105a19d198c0e0db10c33052e3b342e346800764070e42038cc60706d8861982971d9a171a34003b203872101c66303836c430cc14b8ecd0b8d1a001d901c39080e
 
-namespace XiongBridge
+private def digits_71_3 : ℕ := 0xa4026000513300f560b4c08cac7848eb45ef9e945e3cf10787c43f609a1b33cd072b4ca45086ad472248e59428b09b13889c4157c9ce308038f221aa1cb80e6551b069c5b7450c3822515b2d72d9103450602502814be56b1f802201d006201d0900f9600128db330004c8b3a20dac311a0964910dab505c4241408b8c42e4cbd7c45887862c2c084acba828d8392662590985151171cf90911cd000700c01071b021043494220229df894e8e10515192b8680949d1b0dc068c1143f54019000c8530026b5f00608c0454f1103900a60804002124064800f16e4d007079daa486c02058c97147c718195880c381d091901879b363c8a22c78081946e75e8b0c2e02d32b8e0982a530144cdd44808c4c4849061286b0b324869d37406dea24864c34030db242e4cc961269c2174c8d007201d0046f0a8042200397a006c02ebc03b009802b060401f70e402270c8f92005913d4068836241949e30acb2e749612a80aa0a31e01c133904e9c24ba29b4c6c6270e516ad7275d4550b970374353ad5af9b3e2cad589731998f5af801100e9f0d00116807cd404364c8380280083e2001f1148008364681780106181d10cd0a300d8403542170b402592044b882b4acc50c047e123563150f6c2a19a329201984f1c84229c7b510fd82686ccf341cad3291421ab51c8923964e00340009b8b006898071040236ab850016000be320071a3600bb88034d80108982c86ccabe7a886946221dac783c5a428ddda258948bd242813d16b5ac064b0ba256f92a972057910691e2944816a572f9aaa5aa629f64361ae4a64ec02e3a0c0629c71e670060f2254f0c621cf860e49eac002d3000400cac784801d00d17be00f4a2f003cf10787c018010d1c576e4ca83084144707c7c47b147ae2cede38801cb4652da0c024fc8ba00c5d097cb04a36ccc5062f09b833ad0a015ecca022808f2848b8b331c1443e42fcdae285de0e02010b71244e424a502095ad550814cd01316e8f0a740e044360130116fe3444c0148904d12b42899a8f3310d851919c25242580382994bb38bcdc20ca0d194900cc278e42114e3da964401ea000680106c483005200f185600b2e74012c2550150058151923cedbc17acdcbe24b930364fe2c3530e28540a934504e8e220909c3404a4e8d86e034608a1fa94c0513310fc0304c021806679a0e00ac02652280086ad400e4491cb200fc8ba00c5d097cb04a36ccdc2c3e1908c662800484646af770d29b2e8524304b9eac8abddb738555320c853135af98238a9e22072a60a084901921e2dc9a7079daa486d4804c000a26601cba46f0aa110e5e8d805d7bb4cac1813ee1ca270c8f9202f88ba7c3422d7cd61b2641ca107c41f114841b2340bcd003201240320213c00e4200229c7b500e1a026e2cd1371051b55c285817c6471a365dc401a6e0a31e01c133904e9c24ba2bd582d30232b1e123ad17be7a5178f3c41e1f7e008807401880742403e58004a36ccc00152980a2665913d4068836241949e30acb2e749612a80a9c0068001293a006c300e03008c1143f0021fb04d0d99e68395a652284356a3912472c912b7c954b902bc88348f14a240b52b97cd55294c051330200d194900cc278e42114e3da817e45d0062e84be58251b666a4026000513300e1a0252746c3701a30450fe0a31e01c133904e9c24ba28102014a602899810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_3 : @CertifiedMatrix case_71_3 prime71 :=
+  @checkedMatrix case_71_3 prime71 grid_71_3 digits_71_3 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 def ref_3_0 : Reference := ⟨refSeq0, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_3_0 : ref_3_0.valid 3 (-504) grid_71_3 := by
-  exact ⟨refEq_3_0,by decide +kernel,by decide +kernel⟩
+private def validated_3_0 : {r : Reference // r.valid 3 (-504) grid_71_3} :=
+  ⟨ref_3_0, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x11a32ef588910242383e39ea0190228886e1a0b40d509d38ec99c24994ae64fe0b4048962956dc9194c0d3873ad163c30d1b4138be14200c4fbf871459d34cc2c2421d9c30e9c3b83649ba10e6819246d0b8652644bb76655054e149821f145bb8d0931756bdf3a7905f2b1319ac518662010abd0015448fc28b11f8e304833c06a95c374f0b0f5519ead5215a0966b1d202a5c00074021aa7c18eb53eec1167c0da015a25b1f8690baf2eaa02670e8292085819686980ba4a9411e84b5935162053656ddd241c2e11e1c9592c32c9bb9149cc99000dd2f703d5b278780002630000589124320b483c0aa4b9036356036c0c9b604c5a976a85f101a1193b106cc0800013801800e9d003a29204041102b09c2028561167ed932f52c63331909a9d870c03e4e580005e0000c2e85c1304f4000009c9807e917bd8d02244002c5365ab85881e497383e389250000080000000000017a7122402652e40000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_3_1 : Reference := ⟨refSeq1, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_3_1 : ref_3_1.valid 3 (-504) grid_71_3 := by
-  exact ⟨refEq_3_1,by decide +kernel,by decide +kernel⟩
+private def validated_3_1 : {r : Reference // r.valid 3 (-504) grid_71_3} :=
+  ⟨ref_3_1, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x1b9976d9f2834a5bae1674a925cf20033e8c0801ed1d2f0ef413a5e985381e9490e7881fa20c209c3246a0b05075933048132880e228c0084fa546d9240886463948d038c7e189a288c614418a5b8e4b1419b7c9469e18cc6394ea862e5110e0d8c7ca2934086ae2061997420d9a748a4019890c92158b44050a3c22766359a270d00c30cc87161a490462a4449516199173c940004c0190616202180660aba3698e921685fad8cb0e32505cb3c187d10836d8c2036380a1548219288119c07ad1b3b56fcd2c6069fa94a05c8c8a412b980bdc130061b82084c62934a000057000003828211088223e385042822dc5812221aae2a88196228e12930c4d9c66ed01b0001e008000d390111d9043012b73e0931b325959d22b562924ad94486d8406847800854e400006000408d110b6650c00000f158012848c37445aa500ada2d782501f4cbcaa916ddac50000080000000000001bc829002652a00000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_3_2 : Reference := ⟨refSeq6, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_3_2 : ref_3_2.valid 3 (-504) grid_71_3 := by
-  exact ⟨refEq_3_2,by decide +kernel,by decide +kernel⟩
+private def validated_3_2 : {r : Reference // r.valid 3 (-504) grid_71_3} :=
+  ⟨ref_3_2, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x1f105109e2f36ba01436fc50a8a84c0776b96b934c8c9364713973b152ae7e3461982c15974ae1e0b22706c176389a12a61f16802842900ccd21809c2042314522029c510623970c56700be3a6582e222cf282acc5af16b420f76c42b60510498361451a24493a780a5f1a2ed0814630059052b5eb568c0d233a9c4a62b0c09c0a19c8564017c534d9cb156599180b142ad070400024022915c8c8190c1d9a67711103047431a60f523d388133e2c1c0a68634e048249c822a28cbb04f18304284f1a780d8b5667430574156932238e3e062c54500b6203309d6b3310800030d00008ae22a54ce4e9e205981b2a894c414c1f0a2eee08c5ad46391288908485cdbe0000e8068012950039eb774bda940c5d18538509283c7a0c102543a97e2508b30d00250e700003c0003436045433c1c0000074c003a15d29100602c0010b851a31ab03a19c407ccde94000008000000000000f1d50fc026525c0000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def refs_3 : List Reference := [ref_3_0,ref_3_1,ref_3_2]
 
 theorem allValid_3 (r : Reference) (h : r ∈ refs_3) : r.valid 3 (-504) grid_71_3 := by
   simp only [refs_3,List.mem_cons,List.mem_nil_iff,or_false] at h
   rcases h with rfl|rfl|rfl
-  · exact valid_3_0
-  · exact valid_3_1
-  · exact valid_3_2
+  · exact validated_3_0.property
+  · exact validated_3_1.property
+  · exact validated_3_2.property
 
-end XiongBridge
+def grid_71_4 : Grid := expandGrid 0x8c003c481436504e004e307e381e00148c3a784e74844460704e568026668078143cec545c784220608960b0d890414880c8b85312b131406542c2c0e020e627e061024c511b900015059680051e0f8822a3123a132a1f284412485e2a246024463e68782440d4f4a460ac2030f4e091b9d8d02a2229892868a88a1181198218022001f161f9a8a8ea01e8e858398a19b9e22920d9f8e190305801f20a01c341b2f18093b2027152b0e38442c23413f3c0f40422b033539886e2e5e68480a680c4c062ea8ec5cccc08c9500e92998807201a0a1b4424820c583a4060180a0602545d19e1c1a19c410233a190e46123e020c0b3240230d073f162d2c272d3c1d191c2635302a263442310d1f0b02150b19401c803412640c72d8044814f01c70603434b84098c1145ca0dc5404ec38d05838941918b118e48d090800f408d084b0683061f9392091e2c1f011125260b271d2f02193f3a3039010f005046226a065e7256060632881858d02514bc606088a8b159785372834411a221e4e62807a1a1a165e020c1612441e4430023a121254784c287820cd0428c8888cf09c401460a050f4c15171702b53f3e0b0a371e0d0042727e041c4e448c1c561a067870525e6e8c849c510480a0c8c90408ac9510d0e420dc4009e160e0b010300808c22988716940c2121841a1308078b092182140d93a283921b01850f9e9e1e9e91830f0c2123182e0115023e130015080a14080b1b1d0f2c041f223d7a5a50683e1c34f05904c828c8c424c110a408e1da3211306969b911983150b0d931c3e444070201218ac3089909a3011094038e80938c829304a0120d1f9f97a21890859011121690859c8d959d86898f1ea09c00089b1d0982938b91a2980c0c1302a1a08f4420281927266a4a42487a50ac10649498150d047a210140c9393352521243d285608324a4c0a86823d1080a0649c99a9290921e942b041925
 
-namespace XiongBridge
+private def digits_71_4 : ℕ := 0x3800d000403500a14052209caa0019f88731063c0c357b86a0410824702310a39735766981d120480518089220015baa40a83056414f3f5a79c302908e0c03045091e923416231c9d3e2413012617838a61504662dab6490a280580109c0e0209a00fde006c61808008090d4514abe6cecd32742c5c6345d78e20f588d503114436491800ef52327b15f8f5c2cca468792bc60297026e28bc07eae08400bd49f6b1118482060205001e9654016803eb0812283c4278c1580e4c1d92d6801400284cd0068a1d003ef4027530810000b0f807e007b57a800446c9438048dda92189c0112c2c8a834d08b484e03464ea00af2f0229e588d7b044c2197588c8c57af991c846d7a6263868100d52ae62ec0132a6233988f9b846eb5abf0315ba23294a0a38e81390eb9442381c9885cb46055000280724490026f000c0800a3e18e401d00340266a64032828801d440e13700c1f066e5d4315e2c2072ab9c9c187c01f5b19c072eaccb1867c5bf8a6d52b2c892bf08be1923ced0834269cc06c9a3396c59f3f7809c36311813b8b1002c0085a190110b007f080033e88c004a01e81380201d560039a8456180528873f4cb9fc24868a415cf94953249baf7454c3500d60a34f05ec63e34da274481b524e95c45050622248d445042091c08c428e5cd5d9a607448120146022448014003dd08005e080605803870c08804e0180402007b41c01d1604fa200049090608c5c0d2ccc0412c7413646a9ca462497340ac018a22102b96a9dc3b15150ad3cca0ac049dfba1e9c29a62a0c332c5c48462081b564f951e2ebd4a92d0549b3810ab224d5fb05c784a588715a37a8542800148800401caa001803f0021cc40031e0600357b86a04027223d4895e0898442d87ab12ee33a82e144332762b01ced0260e15e975515621381e09a7ef1b186020d9d8454a4560cdf8500b8a9586b069768a038d2621f246f1460114820c4020172e843c5bc84e013a3515d4630f070c04bc946303cb32342578c0a3dbb506b4ba26850b2602206170424f438a4d80120a52b23e2c50f7f14e871665a9274ae228283111246a22b07c00337005c02862bc58008003955c01c9c1800f803eb6300588a1176cbc4880c3c5260ee8002867dc01566c12910643184058e8118409141e213c60ac07260ec968e1a0403504200123800200621472e00d403b34c001d12040100a301120115621381e09a7ef1b186022189030dca542d1cad1460f09421032f6add3ac40b200554460c26ee1a28284cd3450e8fbd4ea610200b0fbf1ed5ea088d928748dda92189c7001a000806a01405724491378302147c31c9d1a99a99650511d440e137031162168662167f0819f44612bd027201d561cd422b0da802401d2b88014140031100248d4450048a0f7420bc16059c3860453b008047b41ce8b027d11c072eaccb1867c5bf8a6d528501488272a80067e21cc418f030d5ee1a818a016004270380826803f7801b1860200011c340806ac1f066e5d4315e2c2072ab9c9c187c01f5b1890028007884e0230500c07004c1d92d000841238118851cb9abb34c0e89024028c044969e65056024efdd0f4e14d3150619962e2420e1a040350201a9274ae228283111246a22818ab109c0f04d3f78d8c30103800d00040350048a0f109e305603930764b5c072eaccb1867c5bf8a6d501020070d0201a810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_4 : @CertifiedMatrix case_71_4 prime71 :=
+  @checkedMatrix case_71_4 prime71 grid_71_4 digits_71_4 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 def ref_4_0 : Reference := ⟨refSeq0, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_4_0 : ref_4_0.valid 4 (480) grid_71_4 := by
-  exact ⟨refEq_4_0,by decide +kernel,by decide +kernel⟩
+private def validated_4_0 : {r : Reference // r.valid 4 (480) grid_71_4} :=
+  ⟨ref_4_0, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0xf062e4c7836e29fa83a94ec02a108823cdc22b5cd02c47ac0028181de1476b44be28edf210f1423486da00e4848e9622e8ea90c0483c00dd703626c538507051e125e09916857855a24b448ac96c232583bb2c483333c0571c68b809f50bdd22042c03e865c120388939242c892e180409f3c299056e4c8b77ab1f888a55dab827831f20161c17838a3b3e817b91ccd5064adc00074021aa0cfdf1f4205bb232b16c17e2911378f0d076ae5531685de1f58f08b842fd4b268d410e34fe2234a61c8d7024f4500b8402660059a2a751116e2df3700b1b3f52d1602243800026300006af1a4408be0ab7a8002232455bf220520834e062548349346aa553c74898b4000138018011870091a8b80c9b2a2085c84609843e1294fc6547a0aa48b98a436c000a66b40005e0000c2434f2e001c000009c98020853a8840d32400ac99254ee29c5ea1eb56041ca90000080000000000017a7388800d1c5c0000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_4_1 : Reference := ⟨refSeq2, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_4_1 : ref_4_1.valid 4 (480) grid_71_4 := by
-  exact ⟨refEq_4_1,by decide +kernel,by decide +kernel⟩
+private def validated_4_1 : {r : Reference // r.valid 4 (480) grid_71_4} :=
+  ⟨ref_4_1, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x20ab30be1915519c050abd5a510c0e204a55a3e58ecdc446ede03100a1c65ecd2b70e8c346611073e42a552f529da9b74d572b5901e4300a56ae60c1c98766824148884bf5019b952a8c11488a95385865c8b4425f9324c439f4c2633c0e082435eb88402af608470bc3107461a8c50b13413ecde8654e89927c6079a09080b1329c6c3302a18b06c5fc0746a3314c8cf8900800004400a3b4879a8530f88bb8ad0da9880c91e065ce3d06921078a1c7442a389955e85ac45cc4eaa0ea124014451ae0c5df954ad02c0022151c42a88b8866424200401a480b842f044000040900001c50203523c2c25254a1832ac29d86e972212ac90a200d6b88405e894a91a3e0001780480108c004cb042cd58087c9432c52f46b7107893b7e04f35209dd9180f802b6110000500002412f88b4480800000bd0006a08c0866e5d8f005dfa233048b5842c22858346a900000800000000000142f2a6c00d1c240000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def refs_4 : List Reference := [ref_4_0,ref_4_1]
 
 theorem allValid_4 (r : Reference) (h : r ∈ refs_4) : r.valid 4 (480) grid_71_4 := by
   simp only [refs_4,List.mem_cons,List.mem_nil_iff,or_false] at h
   rcases h with rfl|rfl
-  · exact valid_4_0
-  · exact valid_4_1
+  · exact validated_4_0.property
+  · exact validated_4_1.property
 
-end XiongBridge
+def grid_71_5 : Grid := expandGrid 0x7680482668143c4a0410102c8a4e0a723410367a2a242c420e265a7a5e34361a388c6c848904dcd0d8186169419999b211a158d16312d2264402a2e0a4a32167630588474856929313000499838111110412140640391c1a320222864e0e464c4a521a6cf04c980cc498910d090632215881295169f1ca08f1d84019c9f0413030a068109a1991884149d8e059500090f938b070f910e811a1208960009c4173d3e023405293c2d180d38283c1a2a060a241a292d40080c7256445a60424a8a781272662c0480d41c7c301d156048da122042b1a2e7c70565a5a06881430286206bcea01a011d91412a14191c1f172d11184432084415050e4516451b3c1c0e0c42432a05051c25023c1d2230273d25066e086606308c547018f46870f8e4f10054e108dcdc8c2c9c4c94405c70306870fcccb518a510c4cc90805480380c388810a9d9095938b453a44162a0b1400311e0605403a06102e32353d265c2c7a184272644e3862560e865024f034c4306881502870d37181f023d02807c4e4a683e2c32524834887416062c3a7a8c3a481a22708c60c4705c7ca49c6850b08c48487114842d21c109880002f122f283b0c380a7236863e22260c2284064c705674625eecacb10c18a0cd009cfc9458f4dca46008ecb93981b00149d1c21149980a1229d178d8a8489041c081a14098d8d8b1b93131a03078209941a9e8a9123089990323b393f2423033c2605041d011a151e21430f0f3827422f8c7e062a40762a58c8bce0fcd85878c83cf1103088311218b800a0298039819989fa2102e422a4a3c5c29c9f01a1878489928295a00405840e9a860c0903871e1c0008a28f819c0d0c950a80918506108c900a0a9007181417100c9d0b180e9c13090f0b8fa93c1c2125466e4a2672085c4510a880a048785c7d49e0e1092a337251339042e2288544050243c2e3ea4f070849519b92899c821711442a2028
 
-namespace XiongBridge
+private def digits_71_5 : ℕ := 0xdc03700044310119f8a48a4b9a7cd563f3022234609d4928315d35770110f7cc0b270225c200c8c8378b0c8b910e1dae3a7548e524940860a5cbd48c8e2a3484bae043dfa312d01993c8e2b30d05bac4a9d3ba5aa96c520eca801a01293620002b00f078078382be006963a8264917885d5c53a69a013f184ab8aad73c20dcbc51e581218a2a1282e39e94651988d78fd1b84cd0ab06eb5a0e38e09ad744c51e3711ab06cb53996461f220e7521a30bc7087c7582f5ec8c4304fa21c1c01c80020d8002eb18801ecc03c488c80d00f15805001208727803941080004208d921ea000120f4e9f6020d98726973388197c1642052d12506a8461601f78c60b17701c81450d8a56addb8110c54ac209ccb31e9de3a041c1351cec51d7ca99ae1c45e843a0ceb1541620050095a726d05b35400300388468032680373400bbc8a7c00000dc031747802904640332c55da60025b343e383200e05f956a34da7221821052391855e394065e8983e4d08e1331103200af069144b12c11e91e002c8962240cd93c8a1ccbc881039f705000d00950830008f8079180162c055805e007103801546720092688de08026ecba120f09ae8c88e113ce400164ec6162e6939b4114e28830c79b7e61a875c510997a742045109b892c9dfc474d5dc0443df302c9c089708032320de2c3222003e00753130015b0030240134ed0a800a01f2c840148e3a006c280b98807411d96443deb5066858432814825c2cfb87715c8b444cb261501fc27e84da014f080340a543c0408c3b04e811512d92410a70a111d15a286d156b85a2d9097e84019868cead4064baf0ac828b41052352c6633f00292005200b9a7cd402c00fcc080111a30009d492831400e20a434204614c25500ea3101c49d68aa00f04d47185c208820e5de062e546a526c402b783de0e0af928988d8f3f404d1160e2092082b9ebf5a644338255241461e0ba28288250201c0b82dda3e6600fb14e2192c76ce03e3074c003a1920d3845c1d72ed235111a03814f910478606af4a04a955c74c0d10dd4094491f097c94004645ccbd3a1022884dc4964efe2096c01a1f0038006401c0807e00ab51a00da7220030420a4700801d82a8008fb6700db26288df35441d53f2219a413a183c630d1ea56af843e3ac17af64621827d10e376e0443174d403b80011001ef9816009c00112e00200c8c0106f1619100546a526c402b783de0e0af9d950e2473a56714bb4518bba1c886227ef4533162179750708254c4c739020d81758c47b378911901af15a84821c9e72821004208d921ea1b806e000886201506388469934dcd177914f806ec5d1e5208cb32c55da602506a5420c11f7918b1602ad78e207154672493446f04c807a00e84080144200dc4802c9dfc40021f1d4c4c2b630249a768542be590948e3a361405cc51855e394065e8983e4d08e467e292292e69f3558fcc0888d1827524a0c52a006804a4d88000ac03c1e01e0e0af80016edc0886225b343e383200e05f956a34da7221821052384007c00eb05e017b2006218004fa21c00e9abb80887be605938112e10064641bc586441a052a1e020461d827408a896c9208538508b76e044310200cbd3a1022884dc4964efe2012a3529362015bc1ef07057cdc03700044310021f1d60bd7b2310c13e88711855e394065e8983e4d08e010201bb702218810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_5 : @CertifiedMatrix case_71_5 prime71 :=
+  @checkedMatrix case_71_5 prime71 grid_71_5 digits_71_5 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 def ref_5_0 : Reference := ⟨refSeq0, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_5_0 : ref_5_0.valid 5 (-264) grid_71_5 := by
-  exact ⟨refEq_5_0,by decide +kernel,by decide +kernel⟩
+private def validated_5_0 : {r : Reference // r.valid 5 (-264) grid_71_5} :=
+  ⟨ref_5_0, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x12202f0202a645e3052e201281b08abb5e8ccbf3a98b0b825498f4650296004c31a12356a7323cd220234b83881589d54085358af82a400213a676cd2be36edb44540e2386aa5b248849d9c08a231842b1ea705156057e0e0ae38587a73a20fc0184500c44a44153225ab066213a904956b564901b071059c50689d3e7e7c12322e529b606d79f7a788ac5f09a1c6601a42228c00074021aa28d624413048bd34043313c5df3248f8b0d0a6c3261b0838a541c50671195be44b81152a45e8d0d1528c0a989081cc991e5498f4504f84b884f5721010891e662483e12fc000263000014e0c3e2501d231609a806d15e2f324101414ed4078294a2a3ed5cc06218c370001380180153d00d59950a81c3d6b08aa9080e2823c81a863e845a220c442808ac00f22080005e0000c4e953416c98000009c98054561358d041b20074ea7104ddbe0c1e31a1a6e0820000080000000000017a77cfc0376e7c0000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def ref_5_1 : Reference := ⟨refSeq1, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_5_1 : ref_5_1.valid 5 (-264) grid_71_5 := by
-  exact ⟨refEq_5_1,by decide +kernel,by decide +kernel⟩
+private def validated_5_1 : {r : Reference // r.valid 5 (-264) grid_71_5} :=
+  ⟨ref_5_1, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x41b76d1a123ae90465e553a6028c9902911a3306e02ac3489eb65c6072b7e2d0998ae46355c1999d866a0ad5839e8f32b4144704009e003c6340e9dc072b1028c08cc4910b1901910554a842061017d180831e01b0308a90024e5510e02b45c43600896385043b16e473f860952b4c1d3290acdc890419d2276998960ab828a3c9c89832b8640464c7bd0e1d609004c3c44ee80004c01906287c43f1e597944e6db4622bc18a5c889273c4c99016d5b81787d5181a11ba164261a952b160156a923262f9c235804ba0802df2f8a3df34588d58c007c9886210c91064800057000002404c8e74f578d3290a8468557301c851026c80020626c50d6a2c34322dd7080001e008001d240048b220c3451e3c2cfa67c48b1d7c6130e18a14195b022374c100223cec00006000407e7100c0edc00000f158004b9aaa4ee84b9005cba644f22063ebdbad1028a8a0000080000000000001bc064c0376e380000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def refs_5 : List Reference := [ref_5_0,ref_5_1]
 
 theorem allValid_5 (r : Reference) (h : r ∈ refs_5) : r.valid 5 (-264) grid_71_5 := by
   simp only [refs_5,List.mem_cons,List.mem_nil_iff,or_false] at h
   rcases h with rfl|rfl
-  · exact valid_5_0
-  · exact valid_5_1
+  · exact validated_5_0.property
+  · exact validated_5_1.property
 
-end XiongBridge
+def grid_71_6 : Grid := expandGrid 0x444c8812086008207e0a3852020804826c34403a482c3c0e403a40266044282adcbc08b068e4a1e87098b0d039d05a096869da7404016275482080e82225676448c1e010c1890915810885812120881f0f922308190c33336e8024528656802e30185c6e2cb4e40900048cdc1811a06a101a31f868893a3011187828e088d8e9e9e978511040d981e23011c97111182809909910e09139b1d018f122216193a074138362e0a200c01101c3e2b202e2a3b0a032d30411c2a16805c7c7a4a3c0e368c428d150c18782c48d0bcd091e0a8604162929026088644e182e602216120a18d452096199a0909300215273c342123051c09221d3d4111190d241e3d1426281d410f2c1344262d213f1045281c1f071034843c2a761476a47848d09c8c14701c04fc243c8c7c74fc411044ccbc909810b085183061111464d460cc2ca511144830b8d90169040141e0d2f45213a3f121734000f321f2e110d15243a802c1a6a181c8670024a881a80f88421049938e12841881932e0d393f3610002e108a585256105e840e0636586a50783242765c38766086d8e0d418d81c2018500860c01040cd1a19a9f053743131b1e1538402d297806827836800c2c6e04221408888618790909050908bc411904d4302048684ce039e9d1e8e0f188c8d080ba31e030c899f8c0f918f0010888ba0909b21140b8fa082079a1e99101e21229d872181a726190b45310f252c330b0d383c040f274444371e1e0b1d0b3264508a2a1600400828c8e82cf50cf474e14939710a3090d820581840d1f110e09853c4506643c444c58c88180296931a9b8a1d9a1a88109c2308809a12008e0b989b8f0ba219171f0582041684909fa11f88088594909c041c08130c1482960d889e8884bb330a31281c48141404566e205c18043c44f44425d998518940e240a0a022b37102e0c021e227a2212eccc28c4a0712050501159b881706010f
 
-namespace XiongBridge
+private def digits_71_6 : ℕ := 0x11400a00041a000e97a7067573364a61013cfd31c6700c342c2d1954a6822806c96a636106c362a822b8229aa11eb47387428b946cf04ba46905a7500958b7a60b0f2435b458aa4a291895ea786bc8991e74b0c342d33f26bc1808201ac34e00d8d0040080629912a010cf1350a4ab478c1f363675c0a0ed502d1c45c1142a0b3f76d60210010c8c025583c646c13670a93b0148511e6ab95ba2e8c98d3cc950b52140a75479ba6141e1863ecd4976631194168453002fc9304676125680130000b9c00741d9803a3c0202a6d18e00ac080760052f0a0800b46720804ac049f803c013463928354017367c5dd8a44210bc3ee00294cb49844718b8a3ce5b838a81c3f00420801d145010680b94040e0866c15dab371a2216809d03342499d60b1d080c2062a8c251ad08684c4369cea30a01c00345a10000100288000f1a567003200280244484035662003884441380089d283aad8c18d0c9a23e21db156d1ea602f41416a19e0006422a78706041549c892166cf1e4f15ab91cfce3976485146091b9062490315630587840804100d5c1f00f048020940061a242805c00b183601b256401e137681700886048e5e6d3bc08251a054bc189248882c0ae18a534a4d805aa42bd24e933b26f5a02846db2f6ef142c6abd503465529a08a01b25a98d841b0d8aa08ae08a6a5000b0084e0e0048580251400f8421c003001d8a8200126840108e8c52100462528708a22bf087969e310d94376d9896482d22d1690524287972d0a2d69188297b52eda2ab281050f2460f868a921a03ec84421ab46818204c2f2915e3f04a583556e4ab000ad7b21efd11a3c895a534fdd2f009c1803a0173364a40420004f3f0098e330100c342c2c01f486542f4ee5e4346b90a716c150a7c99b4302755923e296a37f08d96600e0b5869cd8d20058a644a9d4036b86b462d1b275489ea9148c70e36f1b093a90cb316a82937f1968c020070c4069540242ca8384b9180323621284d57c146a5333350d61e4c916a586813411e2cdaa5e9c235201ce9100789334688a1a20b84874ea8bbc00f014236d97b778a16355ea81a2740141d00ac031831a180260111f1001db15601a3d4c05e8080293115a9e2325c1c7c21085e9c404d319620d5b7480128b62a9c8376c8a0b42298017e498233b092c514041a046540253400200500d92d009801b083404362a80045704535000e0b5869cd8d20058a644a8305167df0c367063c48d9e1c4411d2a3a1dd044e80a341f11f3120e1a2600b9c3a0ecce8f4054da31cac0bb14bc282168ce414ac049f803e280140008340002b8345a10008a201e34ace3214911216acc4388444138020a0b5707de09209430d1215716306db2564f09bb40b81008400db65e01bbc00a16006abd50300505a1383890b25147c210e0c3b1504126848474629081416a19e0006422a7870603a5e9c19d5ccd9298404f3f4c719c030d0b0b06020806b0d380363401002018a644a80018a280834089d283aad8c18d0c9a23e21db156d1ea602f4a00160108a60000bf00498004676125008caa5341140364b531b08361b154115c114d5a976d155940828792307c345490d01f642214514041a0020014236d97b778a16355ea81810705ac34e6c69002c5322551400a00041a000505a114c00bf24c119d84941416a19e0006422a78706001020228a020d0010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_6 : @CertifiedMatrix case_71_6 prime71 :=
+  @checkedMatrix case_71_6 prime71 grid_71_6 digits_71_6 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_7 : Grid := expandGrid 0x4874004c5c3042287c68445240181a384e347a54548a0c305260186a668252267c80ac78dc30b92890707880a800b0a229f9dad1a08021f2e8a1444106a20661e12524ce458401131310931d202005139d0a214040201417667c72545a7c388650501a5000d4bcb100c4a4b868c580ba0a096120d988c1a0c8001228a061a909f8d1418931e9e0b0586a0161b9609950616880881a2960e839d158310040d432e1315381932020c352a1b30312137440e0e173d3d43220a84722a165e663e2a327670028c804034f4fc44d8dc385881694b23d3d80068a12304a4c1068145c0c710cd9216951b213b3b3e0907413c3242052e0d0d101f080c432b173c221b2b2c070f1423121d35053a350a070a0401441e16302c7250600c6898e0e82c20a88cc41cc510fcc498d8d4a8c8c8a490cc34247c4118450cfc28dc2c1cd45c647c201110ba30916808b3f113e261836083618002a1f2c190e3c3d04132416725e4e64582470062256300b10ecd01444d1c0b8c8f1e9109314211451e6c0a6424627c84848c6e8c5c6e1c48462e3c28440e326c586816f10828501d002454bcfc3c309890048e01ba08d35421f39294300332a226644460c7a4664344086186e3c205c325c986840c4a400e8a078f024dcb05c2cc86c1168e9591120f011b000c17991805898c23168699070d011e058e8a118b998a041901190f090b810b8b8f01153b45072c46380f26183635383a1e263c0a2b07461a442b221760223e4a3e0c820c5d003440f06484910044088a3049aa18c1f9b9d88941219000c4215403f887a80ecf538c0f099f93931e8984048407048996a1950f891f9720899996031b181f079511979411a281838919831810929e0a9504060ba30c080b130c0f033c380b110d2524886a043a3a40b8f4acc098607819e1c05888692924435021d1d205c7a56604c303c0cf0e02c4434949221a810e8e902e3d2b30
+
+private def digits_71_7 : ℕ := 0xd402b0004e36001040e142e0026ac8abf1461a831000cc5865622032dd817828013a67107b102353bd38198194d146917025b410f05e884f055a25208623627c9a906563137c2c1304efdd9c1e394bd385d31608988b357142005c0183c160043000584803701bad002d6a622053902b091303678c1f0a49bad667410734197bc8a7cc193ac11107a5c390847e2be7a4c2b56cb80bb3484c3c86c90bf02fc7002459b310618c983edc9bd326593f1c0838778a4ac53e202451440d286e006804c3d80086c13000c44002261d03b00c5180080073a78100424a1c880669c00840d403e10116a48afc3bb5cc0f3136d22978cdd43c164d79a241439060f154380b94c32abdd405ad558138d9f4608004c5785d3a364600b7670d98b02c4f0d78754bb44d450736681990e45a90580d1195c0098034451805aa40062e00fad1aa002900ac03e528c00112a00464ec428a00cc20132cd1a4186d23c425c9bf6681b9f303da888675f8458283992adcdc66cfcd127acd0223ccd8420e0a23c0a5d021545db167251e1b4e9c029200c02e00c15c000dc1802cdc0275e351007a004bb82014ae320192f0e31b8040d9488743d3a9330e1327915b433a6873c4a5633836452c22c54182483c32b0235b1b7c6d6865a7c3153e216458880cb7605e0a004e99c41ec408d4ef4e06601c03c00a468c000da8009180182e952801e01730860124026012c2606110088d0c8c605cc0656a502364c531f465061418dde2012edc8808286368a60504564c6028c1d4b14094441062c1bd7d045236c462b24ae0db474020334820ea7143a28b108800a801622d1244410101daae5024208003850016020026ac801500fc51800d41880000cc5865401004c8fbb30c129c8c914c236a8c377879c230488b044e4910a18523273c11730782c4302c24dc06eb4cb0648d63b827041556185ac46f4ebf702cb14100dc2d4645aa4149128502002186ad928c7a640a7820999544de02c1eb190472da13c60c0243360d08b5015b2730f18b20c8484347122053cb82111d0593a140cd17322c2834498dbe36b432d3e18a9f10b22b3080009900cc0234830d804801e212e009bf66010373e6078062a5d113e60a297eb80b73c751913718f3a2ca56a050e5cb61ae8b29521c3bc525629f101228a20694355604e3688800196e018002f0500200e8033883c03102340277a703300011730782c4302c24dc06eb42a61aa9aa91c207981e1512546c0b0d44019008a15b917e3499a1079b8d4c3d8436098311044c3a076c51841ce9e048494391669c00840d5a80560009c6c0171334451ad5218b9f5a3542956f94a302254464ec428a020d7305701b832cdd3af1a89e8977054ae32c978718dcd807c00dad0c0169f0018a803e21645001de291a301b50918c174a947ae610d24026961303089a888675f8458283992adcd84103850b8009ab22afc5186a0c4003316195080170060f058010c00161200dc06eb40016aac09c6ccc20132cd1a4186d23c425c9bf6681b9f303c38078014958a00f8800122801440d2801110196ec0bc14009d33883d8811a9de9c0cc01460ea58a04a22083160debe82291b623159355604e360200dbe36b432d3e18a9f10b228108b983c1621816126e0375ad402b0004e36001de292b14f88091451034a1a888675f8458283992adcd810201aab0271b010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_7 : @CertifiedMatrix case_71_7 prime71 :=
+  @checkedMatrix case_71_7 prime71 grid_71_7 digits_71_7 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 def ref_7_0 : Reference := ⟨refSeq0, ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]⟩
 set_option maxHeartbeats 12000000 in
 set_option maxRecDepth 8192 in
-theorem valid_7_0 : ref_7_0.valid 7 (-24) grid_71_7 := by
-  exact ⟨refEq_7_0,by decide +kernel,by decide +kernel⟩
+private def validated_7_0 : {r : Reference // r.valid 7 (-24) grid_71_7} :=
+  ⟨ref_7_0, ⟨XiongPacked.refCheck_sound (by decide +kernel),XiongPacked.jets_sound _ _ _ 0x17b72ea40a13cb0e388030c3582b4bac3464e3f3c654b804fc9b68899340124833b2059ab7620dd877c14b96063478b6e240415b0d63500f98136110a156918ca06eb1d167289288047c292450c00e6eb4da94cea11842818b68c814935c161450c387c56ac54137699c861cce08876ad52b22819bb6a48ebf0d188ab7895d212aa991e5c1888a3710b0b1055a2a54403b36b0400074021aa0c25a1f30a00223e4d30d7294fc63e94cbd1419f9e64c199c530983a6eb538202c011388b0b133c80d9026b60981c100274cb171d0415f2034b2013002563686b980a4e5c00026300001f195ae84a0c8a52461c654d4ebc24b111702e9e8a4eac4107eb10103e48c380001380180158500986ae86794b5304d64112e49120a39a2e7a5569b0b08b122a3802c14040005e0000c86a499418a4000009c9805c5d8918cfa2ae0084338144962a2278f2566bc00d0000080000000000017a70c1002b6acc0000004000000000002000000000001000000000000000000000 (by decide +kernel) (by decide +kernel),by decide +kernel⟩⟩
 
 def refs_7 : List Reference := [ref_7_0]
 
 theorem allValid_7 (r : Reference) (h : r ∈ refs_7) : r.valid 7 (-24) grid_71_7 := by
   simp only [refs_7,List.mem_cons,List.mem_nil_iff,or_false] at h
   subst r
-  exact valid_7_0
+  exact validated_7_0.property
 
-end XiongBridge
+def grid_71_8 : Grid := expandGrid 0x28708a780e30702e1e364e4002166482243c402a481e525458884a7846166082147ccc38f028b59a29784961712961f0d8b8d04442b3e3350126246566a180a7a560c1d1898f160197101800881c039ba1331e3f011c44271862688c3a103a4a485c4c4d0c44fc809118350cf40d6041e94001b2220a11f148b9a0805120c9794851d0680919e04a28306221b9708991b971b949b1e8f910e8584968496a34210444005091a0c13374329132f25063f122f372c01440920260e086436784c284c7a82822050348818d90c04ada809985918530023446463438066c1e5634083a5ed40a20f039c1f2c20140a030c0d3721300a1e422e2b2b01172339421932093801291233041d30361335070f1b291608783a0e5a04763408f0d0d11454dcf0dcd4ed0ce0443c64f910849834249500c42cacfd18b91108448ce07c6d0498d4f8c07019c22810bc136003641041e1641132115293e0a44103b1a4158220c00440c3e0e86421a383c39191908d428621038c0e0003bf232526124e2c425c36364e285c6c0676102a645c5a165a88165a32047c3210a8a114903c88b1040408d8e88c1060f0502000e96142927392e181a43126c665a8c000e004e50320632425e4872fc6c407004dca0fc28f8283428f90c10d461e15011b9d069f8f8f869a0a9d152307971b19059c97031d998b139406859f09232215861a13821d099e081a0bb420002a0f1b2c15061f44061f230d270d1b37283c25282d0c2e880c061048269c6c68350480803044449870305221aa311009198041312968a15b0072a1c26706cdc8cd1907200085062001030ca3191a868b018e88959f19061822168a9318a0228820a184088895159e111087a18f14a10285138a9b811c9b9594120e460d053b34031a62447c684acc14fc2c48aca09072306829d9a018d31223e3425660a7e162456504839183414ecd00c698911f1a12b3053f0b12
 
-namespace XiongBridge
+private def digits_71_8 : ℕ := 0xcc021000491600490af0e847bb0201b958ae030674e04ba7219d345229e0164c4b212e717ab4a3603452f15af251178c6420aae1f0ddc17c00309644e32e0039680020d7151cd84230ec8e82880ce124d09ec212dc1425e0df801800e012801dc10111280348989600bc017849cd8f420e0906e6c23d8914b91040d3048cc90b1324cca18cea21354f21a910ec39316891205a8df0c068203f22d92875c646360e216c36e6c71b703d623250d09646913368cb4c3f34889305420d2274001004cb8e0084b1c00568000c745d49600bc18080017ba7ed8013246138078f864225000022054a1e6270298066860e6a38d2f120d22248f59960f194221e75a35303d63f87001b00ccd081245940b82311b982c5a3a7c9d9452078984310110436a91a3302852b28d590386ee030370879510006806d0438064980325c00331164800700840060e1c00a44c801564b579000b430b6af41375078fa1105c7c61cb581f889caab6a6623d141c7a8268a11280018bf5235fb278a4e385aa401e1eac7416098d446c8109a0a689b674f800c007092700f1a8088b40343ee5d0026023252e01a874a01d303cb8400162c48e2c54c2b36d933476cc30234963230c8132f80045090870c956eb57ac265183a5cddc251e15938269a19074d148a78059312c84b9c5ead28d80d14bc56d804600b489e00ee10024880300eacf805601d043c016936801b2310b1780744949d7804789686c61572acc0c001d82e3a2d525388d394504468e64ba11b809072a763d42f4608da502055981d05fa18a3d0822661d2700e08198688630306109e7609cc55e9c78b0a992146e4da20663c92100bc38042007bb020003700562b8001833a00e04ba7218038361a1464d0149c84896c15e1a1867268b3f70d8c1222d5f2a6c753b04cfc61c0251dc18894d22625830650c5bab40b4a3b0058f433ea52b40ef90220298b96262d60c00ed79502020a80895d323648cae04ecb2414ad0282e7d32e8a69a027eb42053840a910cb8d1433188981009bb54a68ea232b8945407c8b70f1a2ae507589f2681d2e6ee128f0ac9c134d0c82d0c005b500f40026ea0f003e010882e007c61c016b03f1138078acdc4809a314051133b207033b7708d11406de1468bddbc88e54303285b465a61f9a444982a1069133420491674d00291401e0002c9896008401738bc02b4a3404068a5e2b00fc61c0251dc18894d2262588bf5050db02619ac452dd4971ef0f36786941b76721a57e921071c49d024cb8e4258e15a018e8ba92cbc1c05ee9fb62648c2778f8642250198042000922c0040d6d043b24cc9706622c9074218387148991564b579002f861c249de3588b5a1f72e89c64a5da874ae981e5c21d005c01bb84a0078500c9c00269a19000da32d2279dc22489807567d5ba087969368d918858bcaab6a6623d141c7a8268a11242bc3a11eec0806e562b80c19d3812e9c867e006003804a0077040444a00d22625800166840922cb430b6af41375078fa1105c7c61cb581f889db008c016987e00d2200498005420d2200e9a2914f00b2625909738bd5a51b01a2978ad53b1ea17a3046d28102acc0e82fd0c51e8413342049160201d2e6ee128f0ac9c134d0c8017e30e0128ee0c44a691312ccc021000491600da32d30fcd2224c15083488aab6a6623d141c7a8268a10102019a10248b010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_8 : @CertifiedMatrix case_71_8 prime71 :=
+  @checkedMatrix case_71_8 prime71 grid_71_8 digits_71_8 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_9 : Grid := expandGrid 0x521820845212222272726e3a723c4c44487446747620145c5c3c78481e503c2c28a4a05d1028e9d908b1ea2811f0b8808188a94332e12101c4c088218326e324c5e22844848c92958a9384a29f979ca28aa213043e2b422f442c007e4a3c0c58807a2e66bc389868d5190061004891b99190c06149a12082301139181120f8a0c21958a0ba21902a1180d17880e9216211a108aa10ba11617979a1c1a1c831a444632001c0e30141d2e3f3b32334206102a03013512203b224a8878501e268a7a142a3afccc509898682c2010886a19c9230000624887816248668262e125a4c4cb00822199822f251e23390b092f0d223e181537270e0c3f2e30111a1121140a3c2d03210b292b0a3e133933273524257e30583a580a1e6914a848a01ce4d0287518a06880ec6cd8ecb09804cc00bcf8d83c5118d858d00c409c70f44c0c9c0049b1c90a08c9ea035003f190832362809453126062a1c302340140c4a4652480e10880068241c342e1cc0f48cf9316019008889d28090b143588160654146a7066702e2e762e803e36365a7e3a287824345c501e7448e4846050a0704448405c5464d0bdc0d8392202e39042f1a0c241c3a3450620042508c8426048a843c78267e1098c02070590414c8d07854b8a4587064463151f979d07061581011c1a9aa31b8a9e9e0fa29f098e1e13010f85a0100e16211a0c87168f8d21a0811d980910443631280434342b371f3a2e351121151927050513121c2d722854767a520e38d478e0c8b4e10078387080f1f171b8d959487198f9f84a21917b5243a3b2a7208d0498909589049e1b87081d82209c838f211d11860c948b8c8e10058c051496010e97102014989a8b94a1a08e8d9c91858d20119d0d8580090a9d08158a233c14142a4e3c1c0a3e744860250c7854e840ac5119e0a0a15271e0e051f3a243012863c2a742056288cf05050a938f07028f9d121809431e
+
+private def digits_71_9 : ℕ := 0x84040000538200de0a81e69a2354cde90088581086dc5110ab912e72502c330d03158ae162856043025f05fa720e061e42809b4303109b269833260386ae6eb5b9388ea2425709a9e265c90f10c0631845e0ac1a4d7ae8a710807c0130a1201a1400b8980842c0c0007db3d4c41a915100b466ac850c0ec57136cb4a0a18c22c51e5c44322b48313cfc691350184323159960c29b9812b56c454f602656a83288515f8b586882f66e5a356c81a94805993e74bd9a30a3cd9e844463614020002058c003500b001e4c0304ed84b700c9e00220153856b00110af61801e8618c8c980032c720101109d268a561bc8711e3e68d02331c14940229c400142d2377ce5d94111813d26860014e08322702e0908908ea068954990e38e9330705ae7ab8a39671842d4421e261708510569de9a6e0140068894000cf0030340179a1254029010002342b002d062801f4e94aa2004011f03149c316e8ac55868b820c0da3d56e1a0c584822832e59953c84a985025b887e2488b36ed33172c403e04844906c6492e4cd13423b05b0d728003e0099e050114e805cbc00a82903800a014235001fa9220104524fcf8010799bd18b4d8f3051b895cbe23a1ad0b3336b449814c151658c4d225239422586051042d6031808982b2e8960844b9c940b0cc340c562b858a15810c097c17ef803a00bdab40000380368c01834793007601b16520209d3800a8f5660d804475ca70b0cb9c7020d246ca18853e751ba7e3c31b850633676890c1371948b680cf2120604b222b4f22881802856c023f1619593363df392a9ce951aa04084e79d100855e8f342d09f7c61f8b66c8e245905bc100a07803401a2354cc03d004022100c084300dc5110ab803a78cdb01283458b4f0d78f68443244a601a8283839b2445e424669d804a85f261425a145c4e10b03006b04c3d6040469d91670129b3aa0db1261da8c3d1230b50cdba60115e0202019866e909c38a48e3f821df38528d29668a4e3280d80a97c2628d0c68c1718806c22ee9d9d508d92c1a241be0898dc546695ad720961f2b1131342a88216b018c044c159744b04100400f810114013862dd002a022ac3400b820c001b47aadc005cf5dc16050738382df1b565008c586cc2c08510be1c8de1982c16ad3ae1f3a5ecd1851e6cf422231b21800538244b803928002808661a06005404570b0028560400604be0bf0085f261425a145c4e10b030010b129149f6c311372719893721450e7aa98912ee43084ab0f9b38285402058c1a8058793609db096ec9e1154e15ac2215ec31e8618c8c9908080000a70401ba8688940678c0d2f3424aa9808d0ac5a0c51f4e94aa20281f26781629d5cbc541481c2a846a1fa922822927e7c8004201ac0620202200c15802e8960800f9d2f6ad0007368cc1a3c99db62ca609d38547ab306da0c584822832e59953c84ab782a079a688d5337a4022160421b714442ae4201f004c28480685002e260210b030000143000a7044011f03149c316e8ac55868b820c0da3d56e1f0074017b3460028f006cf008444636008973928161986818ac570b142b021812f82fd09030259115a791440c0142b6011f8b0cac9a1800538202008216b018c044c159744b040142f930a12d0a2e27085818084040000538200f9d2f668c28f367a11118d9a0c584822832e59953c84a8102010c0029c1010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_9 : @CertifiedMatrix case_71_9 prime71 :=
+  @checkedMatrix case_71_9 prime71 grid_71_9 digits_71_9 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_10 : Grid := expandGrid 0x202a0a863e42381206207040366c3c7a4606245e624a4c724e2c6a5084202460e08000acd45441aa19b94030d8c16831f1919071630311b344a406416607c14865872d47cf189396190fa016869b85981c192d33100e3e3a262e24288c887a4e2256646f0c3c684844c0850810dc3140a9f98048d9283100f1692898aa0a0881b10a009978a83121416920a8d97062303840e231d13a29b838e910b92a10918433401422d0720131a35313d290724420a2217400b010940300a5e243e70848c2262308064c010b4607498e455f1f0103003f101c48642c2a221c06788872648c1cf8d40140d2244300906040e21361c1f2f3d0f1203000b140015133a0905212c0d123413362c263d3d050b160c3e083a501e16726c048a3704d0ecfc7cfd0860f514d90500c078189c10d4040d086918b804ed1884e01c20b0c8d0f8a48c9ce17161507228892800d372e2e19442a14010d41390725082e233b3e5822685a4a5a5284544a50126274f448310438b9e929c189699bd442f233800005846884404247c041a0c744440481212201260645280401a26043cecb4c0e4cca86cd4809810a4f4157a3129f36103331190c183e383136064a106c444c746258600c7c820c76e0d4883d14489008a07450cc5cac08f514e4e230b878f1e021b07081a88a0210914921f9e049d891fa22116921b18188c199a8e1c8f04119b0200819d9f0d0a1a1f161b153a04093c221d052b0f1f3a0325330e3646330060620a245c3238b8a0d4f8fc48f0a0b4482db8414018b0b9f098e020c1a9d078084ba182f3c1c520b1485b168c9d8893151e160095828d829702219315131d1c1f94061d86931d21188d868f208210020f058f889a14991d120a02098e81061d0f8d1f0500b125232d411b466e8014522ab48cc1002068f828058929196a08da337400a29155a46608010347c1402c4948cb5046d19ba005148aad23304008
+
+private def digits_71_10 : ℕ := 0x3402e0004c2000a51347654b45128c1202c5da1a02dc3ac2ad832b24d941862a8a096ed421204a562f50310b844b1bb5068209d60a9e207f0491a1e2da1e8c15e291694b9e601dbab2e14d372631387303d214502962f10bdd003a007af7001c4100741007e59da1011978d04243b330a4d00661c194509d715003168472098400025792540939374116a76c0998f3a9421016ad3910c7541d76c5142004a11f6a55f987295d0452a1c81426102348641031230c02085849e547180a7e0068062a080030e19008ac80201d11c0900a550070011348c380186aec38070c45a5308803a0a81d3f26a98af1c246936ab059c7e8c6a85228e278305b8352249406a3101b50c438b6235701308123f4a3480235111a67e9d40b64f86ac24b600932244965e85a347edcd3e6718d0d84a14c46000100644128038500021e0130b762c00000b801e430c00582380281e85fa100955288cc83073a38f14044d42606a86080a5198b7cbc033522cb042111f2c7ea079c70252122c687934304a1410e0aab0e7d81d76d603f56bcbb57ce401d003c41e00283803a9003158b128082012411400c9f5400eae5608c006c3ca2e2e0de240afa1942a50c9688995b46e1471e1cf0bb86485411290c41a28bd43c60cc7c2300410012b0bc60cac93650618aa2825bb5084812958bd40c420c00900317b50008b80121403f0a05b800a0232d840228a6200d813a305000c3091e5061a434a59a1880494b212b87985c1c90d8274f00686cc873ca141e768191038c07a98118e11171094660a87a90a6d7bb691948c47022af6210141380c9ba5c9a0117854f243f141a3022c80102914a200d1d802a00b45128c0020080b1700d0d0100dc3ac2ad80275444eb37700b9b5c8c6066051a2a24ecf937260e0942392aa541630148e8e8f5ee1c413a09f967684a8a2c5140d6ce61b066a442624799a61b156b518a46a9642529f2cd13a4020188f6c2862f1288fbd407da8934498a25e342261c3d48f8a2d99c3e99a8b30102bc8c24ba4420413e32d969906a04922c3602e1608e4108a4605570de30663e1180208009585e325540144600c80060e747003c00a022601426060150c1014a005109d1b08eca0a8c1ca302b08b087461da168a8a1548683032409ec188f818918601042c24f2a38c050d5c04c200cac0126c0140030c551400240376a1001204a402c5ea062100e8e8f5ee1c413a09f96768522348e01a70e15ba968bd30f6ca1c060498db74e722232834b8350fdf8d62a081870ca2b2403a23812a553844d230e30d5d8770c45a530886805c000984001802644129c28087a616ec5805c790c30b047281e85fa102e4e8f10785073a918ac58960a48228c9f547572b0461e00600198f8400c01000800012b0bc6000c48c5ed41171215f8502dc2c65b0a28a626c09d182998b7cbc033522cb042111f2944d1d952d144a30480b1768680b70eb0ab67400e801ebdc00710401d0401f9676840011ab809840955288cc83073a38f14044d42606a86080a50180120061804002160024f00547180a00195926ca0c3154504b76a1090252b17a8188481c603d4c08c7088b884a330543d48536bdd8d5c04c200201e30663e1180208009585e30174747af70e209d04fcb3b423402e0004c20000c48c3008216127951c602998b7cbc033522cb042111f0102006ae02610010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_10 : @CertifiedMatrix case_71_10 prime71 :=
+  @checkedMatrix case_71_10 prime71 grid_71_10 digits_71_10 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_11 : Grid := expandGrid 0x2c2a780c86080c782c081e70624a320a8c18062a4c564e72607244140e5e4a671488888c1cb8384861221008e02159e8b0881bf082c0d0d6e84280844865c4a402c671060d5e0d800282198b911f849f00200107113508285c1460088c5e805e620e4020a8741c482d10540d0080387011c211a8c92088c981ca08003801d9c221a9a81089d8e979d0a830c009906231f898e8d02a1899821802193810b011906033d1d260705312805122c30461d413a310d43143741157e34801c1a8a642e6678161a50f4ecf800684ca455c90161793b2253d06341c425e06065a4e40767a6e543521b2194c51a211b1229311d462c220e18451005221c423b1b080b03210d0d0218333c0f0b252f0b09241d0b420e2438802e34766a1c64f1141430d85c2008710cfc28b864b43ca488d45020c8b87c9c251824c8d0bcf8a4bc6090bcc8bd49694208e8a11c225313f2622290707151d28330d1d261039060b4e3e7c5416327a686e0c3c766a16949d1828ad71f9a13129886b2132d3f2c42625a5c380a0a380c6042406a1644704c564c1c44147e2a748636849c4c842490400080706c3c4cc4b8b439a228820391f4145290e430f3652700c044e0e2c82241a5230402c541b18807484a4d8dc18f400811518ec283c3c7df918a8810978d07089e9e84a18a95019e81011a1017899607140594998f221f8207038a9e11071c02100a8888ac28050c2a030c13292e011a0c1d063a1f0844311211302d2c6a6e3a881e667a64505c74b4ed08410c490df1583960a2007838b1d818413979b07bd3e3625665084f4d9c92130f0382979f1a81141b89a080820893810b010c9388a10c86140d9c83140c1817a08b041001940c12160e198c9d9b9d19a3011818801a1515a8330e220c39480c7a408468c80d00008800d0a8ad4198711061ca4063d204234640680004400685456a0cc388830e52031e90211a3203400022
+
+private def digits_71_11 : ℕ := 0xb802d0004038002d02432fe01558818142c12213364168f80801391ab8f1f82e171954c8940104443306514c640e0688281dc2912b5b8400a103340c0d306d04b08505df8a221178736f0b063aa40ab3715b1242b15c63ac4e008a00e38160101e00304007a711a70019e236e45e2018e9a8488f840075192040e5833768c622e5b147250c94d3a244861806f61833659e03884170502303951a4891e3318a93084102a7a28342366d98168dc11a7a4cf064e5803a4a61920564d8a73200380347900032d510058a40057475a2900c158086018ac88c403f6e815008af924102240082ed0a926a4951870c4e0a710c9c4686868d8a69ac36afa28462f4f8478499bc7ead59c2ab968100e19961898fad48b148624d61bb3f09024763e120004821d6cbce834504e1c88d810e76505b0720198086e55001cd40310600aac343403400b402626d401515040322c3419400ae21f0701fa58c1c38c188cdb75cac5816a393222a18c8f6c2520c16b1e0a4098a0f68cc83b6e34e1636f219402ac2881878d8c1084b3d38ad6ab6c6c0450071dc0004158018a00013111e005c0079d1a00caa2400c9760b5a80030d50442cd2b3484102464805c154ac2c6565ca877afcd898ad82200ec07377e0d69f331061d523d8c48a3838304e46ae3c7e0b85c65532250041110cc1945218027005888d00a4b8064d803a809d7802001e3580017b28c00d1e783cd8004746c03c7c21c6eec6a44301dba8a14bbc6a04d09322d12474403c06a921330c018384e256302019cc5507599422bdb161a74dbd567df828c29cb1643540b5478c9b3cf0597883d4bc326d29400304247ccc5a00090c807e0201558800300050b04011099b004168f808003f0a60016668e28538d0b3d44d40a01ec4a373645732407c8ab26ad32e6c7229c702d01e1821e9c469e0194c6433c50248942889a9d429091184844b780ed696328d28b1a216c60201d9566fa2066088f106d15eae86adb1546a161f8291e415ca4ec163140a7582053f189dc255cecb957a0c8aa484193a74d19ac129039c182c325645cf998830ea91ec62451c1c1ab8800f83010003f4b183800e0060c4600db75c0158b02d47003e3ca8542cd30b606593366c0344589d8c616c5c2d408c0b44288c1a24c03272c01d2530c902b26c53ae5a0403804e400d5c00f003f05c2e006402a64480401044008660ca29007229c702d01e1821e9c469ce2446d8c3c560108d18b46c6667863708a049a841043f6908c227f10c8734790196a896290ae8eb452c15c362b22317edd02a8af924102257005a000807001cb386e550e6ac419558686b45a989b52a2a0b22c34194026e29c770082b18a009888f170f3a34caa2464bb05ad4f80320220c3a0148f00c62008a383830019396223549764d9d404ebc83c6b017b28c68f3c1e6d3222a18c8f6c2520c16b1e0b4090cbf80556206050b04884cd905a3e020380228038e0580407800c1001e9c469c0015cb408070ae21f0701fa58c1c38c188cdb75cac5816a383004e00b00740129800c9000564d8a70009c8d5c78fc170b8caa644a008222198328a5c2712b18100ce62a83acca115ed8b0d3a6deae5a040380200f998830ea91ec62451c1c1813914e381680f0c10f4e234eb802d0004038001939600e92986481593629d3222a18c8f6c2520c16b1e01020172d0201c010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_11 : @CertifiedMatrix case_71_11 prime71 :=
+  @checkedMatrix case_71_11 prime71 grid_71_11 digits_71_11 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_12 : Grid := expandGrid 0x58466a3e704c8c1c3c2208444a8882444e5a446c4c303e38481e00103a4a7480445875107cfc688140e10a20c1d1d83939c0b26342b141b0802440260020e202202806c889980d949c1c208d119b1721091b1303283039163c0a44708688608a422e42405480348c28e4347c70d23191610a30f8b141a8712928c05110f178c1e17181a1583810715170a9b9e051b9b21859891a006201a988d14120013233b1b382416300d0a18260c203f3c362c3f0306410c0b3d014530845a507434382486027458583cb494b91498f0b4c8a082115bb011b168a447270401e123614123c3e7c420178495b7263b152912263f272e3303460b1628303d463e18230f012e43040a250541113c0030082e0a11082f14884c306a2e362a7804d0f42c20f0f11834e8751418b020101c281028fc7480740d183d1824102854e064a8f464e4044d61a959d03861ea1012a1836310a1e361c36350a40121204141e3f500626344c86088a243e8472803a25050c203c5198693870a180d222d34227a0474146e768880427a0a844c443c7242227e12061a524208844468c5183504b0f8c910bc8018dcccf001a941321961e2724342f0520253a3c4a568c4a5c68486a3c4e5e38005c5e9c74c908a47cb844e034444008dc54c0747218a929d1d02068b20200587071b0fa018879f9d9a0d930f9f0511a1a00e880521a3168c92198d9d81a20e988ac116083d2d381f183403003b060e080d4102040f4317271e321674327a08547e94ccbc4000bd0c591450e15160b199c0a908195039a0d9d9a8082372d0a1786262c900068b12071a07090c99a28e1e8c088822989e8e11878f1486008d819e209304949082a181a0891c9e9a98988c0306078a8c8f2102929c0ba31800091e002e1e040f3e7a10007c4aa4dcfc851118c00048f00170f02079f3d08003e25526e7e42888c6000247800b878103cf9e84001f12a9373f2144
+
+private def digits_71_12 : ℕ := 0xec02900049ab00d1b1030c913462598c246813ad1871b1010dcf9e1ef1717103541706b11a9369ca4654f491588aa10453007be82856117101d075ed5ebd2cbc3923c395c51865e076285404405d7c14d008ad0a192b42e64600740231c180109d0069e808aea297011210e12e8c2e0a1c2a830b54bc8cde3303aea2461ea552b5ca5d44522db4556b8aa426594375ad072a7c69c176e308013c657014a905ae803dfc1009912b220088c222909d7225c06670082466dd42a6c80c8d1a00a80642208076e89000ee800a86ac4b100f2200280032a789401858798803451e905238042530128582fd73a425c6a42ed8b004ab1b3184d0e0100bdb077465eb5584571a76250287ced48126ac5421c5508c1414ab8167e3092d0d2896a64c0804b938664a0a9a625cead2cddd03170d2463e007802e9c1007e740296801c05104000e00a4030641402538e80453d08e050090e163494ec54859b873e5cdb8800d39c14747303eedb9670b853769160451261111464440b56c63212490d846a0481668a9e1a74161c528520c3842c03a0118a970025e803480012845c600140130014018053800fb32911f0082b0a0c341c8ac88b00aa787df1788a4510580932210b14925e308060ce9ebc2ab5c92706052414b54ac52f02c03e787bc5c5c40d505c1ac46a4da7291953d2418033010100300b5f8050b003b464c20086013841e006300e00cb968281803f007b25c5e1c56249d2a72a550e2ea5297049528a1c9478e7501cc34cbceb16485810550503c0a3c01b3c0e0ab18e1a8d10795941aa49ad56ad30e8609c2b72e0d46242dc1d8510fbb2501314408d4007e35a360040c006401134625803101091a0009d68c0071b1010dc046784e02740c099b2302010141d5a06c1c940800dd282a84fb680b092c7c31d46383109d34f62ba8a5d527541d485262150d4079842181d89d7aa9a355e800c1744830a4285a3302004b60e390a53091f068cbde8f5468184883121d52c9c235215a2b10a11bb5b162371acd48e3440b1f769dc2364614370ac85be5c813046e8073d82d8938302920a5aa562978160243800b1a009401d8a90b006e0039f2e00db880001a73828e8056c01a22e8140f54152af28a80011cac3a60c21b20700483a8a9118b2ab833380412336ea153640646bb52049ab3e7800f78017002e206a8005c003588c029369c0148ca9e920031d46383109d34f62ba8a5ca0f72e4d852685f056ec9fc46ab81b942781b97a5c21303149a9805069564220bb74483ba150d58962f22140ca9e2530b0f313451e905239d8052000935600f8f2e9c13f3aa5a380a2080e52c19054a71d453d08e05022dd462a5c4bd34809422e305260029805387d99488f89007000c0a480052d00a560052f02c000199c0400d6bf50b1da326121a7083c6300e65cb4140c7303eedb9670b853769160346c40c3244d189663091a04eb461c6c404371801d008c70600427401a7a022ba8a5c00176a40935690e163494ec54859b873e5cdb8800d39c1474300660201048019b700a15006c80c8d007cf0f78b8b881aa0b83588d49b4e5232a7a4882a8281e051e00d9e070558c70d46883caca3b52049ab0200938302920a5aa5629781600118ea31c1884e9a7b15d452eec02900049ab00199c020919b750a9b2032347303eedb9670b853769160010201da9024d5810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_12 : @CertifiedMatrix case_71_12 prime71 :=
+  @checkedMatrix case_71_12 prime71 grid_71_12 digits_71_12 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_13 : Grid := expandGrid 0x5230066c482666365a64608c720a541c0a2c04042c548602082c6a626a422c207880404498cc4911f9b1b8e1e1d1e16820092392d302c235a2e2c0e0646247a2a4e344ce0f42a2818d0f901d099f1709229a122f440f3f0e1c1620408c5a3e481e288a50dced10aca8a48c14d50ce21961d00168684a1120580189380a007939c89880b171d0d959c9f1e1b858d071e8596121715132192220b9a9b87061f09464420173c291d24272f2a2d33093b371f2e43233b450201863e0c183460405e6e867444a4f8903070b488d0c5ea1a18898b22a328832065274721c6c0212121800e4692a2161bbb051306331608402116053b3b082b2303111b324224000639000d0313072e403b1a2c202e102414222f108c4c0058164008f42d105c2cc4f42c4054a090c4ec6cb07844f4490030a4904cc919183c982cfc38b8c0e42ce0a499207989686870b24032c0837261634321c0e3b0023060e3f0c18287e4a665c0e3c44001e760c2e0e7d14f8fcf8d430801969e008f8629322e361c808a4c6a82002874384e5a04302e1240727a0c185a5a1e12086e78348c38a8c504a51021088494cc243920512202319024631090a11342e02624260821c784c245e2a7c3400727088ecc4ccc0010414f0e08c800c5034385005d8e9a9a9708038f10041e9290a09f1e15821c088f859e961e9a9f9d05201683011c8b8810858b858207878b110a051d0c12421403182f2316371c31072f450722164225441276562c84047e0c74b910b0f8a908a49448e848d99068a1396829a078e1608a2151d8e410744645280b909688168c9281078c94a08907881b999e1c9194939189041e969421839b840490a0998a9817881d1a188c97200f0783079f9f161383988a1d9da31414343425452e6a1208405c5e90190ce4c0eced18a0a1a1a12a297350904202e2f480c86726076768c5050d0d09514b9a8482101717a406433930
+
+private def digits_71_13 : ℕ := 0x880190004c2300c4ac588c1082525c01e464e0312a344295e3c541761a2385e0d9390ca869d148d22d505953762802b23a3cf1254c072146150358800a3906b9d0332b5b910a0588624d0d426095c260889ba67a49b12768df80320188a6201f3700d12805aa0e200021c2b4e58007629c3912eb892c64a463160adea1584e1266ae9e9f03042258c29d9c626182e5e6868c82d9f8b1089d9e50cd4327698a8436589aa765088a0429aa12c20f8e5c746ac08160a570b870778896927401f008cfc78012d8600282001d86550a200cd980840173e1af004378ad58060503852f04011702112514c40407a746c22e2e02a4cd63362309e2270114448309e216cadc3c741443e3c88c81308db1a7ef523d7ab5432461061e8a1192e5f01bbd7a9513e5ecd29f205508520a4d8c0e085a412017002cbdc80801401316010b164b803f006402376c800256ac01816b04880010434171a0b636a0a1056514293800a3f72c108372a5cbb0ab882d66ed88c166432572ad7c180cd892370113b34581337404db40e288ad6e1d6ac6ef801900c48ad002c60068b804620906002a007848c0231a26006b67ef1000701c9060ce8401641c9b12cfd5a56611ba9066c78b0e85c8310d902c8d0dec12d04baa005c3c21a249a47449b3f1505d8688e178364e432a1a7452348b541654b00040014a9500d21801cf80374ae8400660223e5001ca342018bb20702001441d9c88e071f330139d66756266b0592a167483c20c44b55e1633132d1dc316f8f248aa8ab3228428532c451f0a0ce8b531231d522524105017b16e2dd0c761d08731085a1408d7a47cd4b366690787448189501162006001082525c0000079193010189500344295e3c0053a0401d3ae82026464298221deb31d090c14e0008e764d03c6cc88137cfccb114c5f3768956a83880bad88e1c2b265108b16806c17e580955820fa5725d7b9069ce2264a1202020184062411085a4d141766828f2cba2ad388e21f6a8c80778504a072161b07211b38501043286097b93835a286ed872d61153b35cdc33f5b089375c2d5002e1e10d124d23a24d9f841001a0b01180416c6d400280082b280142938000147ee580072dd7c63875c2f0e8c4a60a10f8d0cf214313052230e8018282d0a3003096040b052b85c383bc44b49223204c23150403b0c0220070bc1b200e4006543401d148c0245aa0b2a00fccb114c5f3768956a83880f3b5c5c20c01001a51eb46915f100461d16190541903280c5d815685d3e8cfc7896c30a083b0caa144cd9c25cf86bc86f15ab60503852f05100320009846004ae2cbdcc00a4c5a162c973f328ddb204ad59816b048802f8cb122b458c68ba3104830a8f091a31a2635b3f78815000000b878400689004d2007449b3f00b02052a55a431cf9ba574219c47ca1ca342c5d90381108372a5cbb0ab882d66ed8b12b162304209497007919380c4a8d10a578f7e00c8062298807cdc0344a016a8388000144640984610434171a0b636a0a1056514293800a3f72c160008002c14a01c2e00383807889692002a0bb0d11c2f06c9c865434e8a46916a82ca9245545599142142996228f8506745a98918ea23204c2302015002e1e10d124d23a24d9f817e6588a62f9bb44ab541c40880190004c2300b02058295c2e1c1de225a4908372a5cbb0ab882d66ed881020111902611810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_13 : @CertifiedMatrix case_71_13 prime71 :=
+  @checkedMatrix case_71_13 prime71 grid_71_13 digits_71_13 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_14 : Grid := expandGrid 0x207e46786c20525a181642527434408c127c38103a0c16384c5462481e2e6a3a74601cd824cc69a828c188095128f981500191815414605327284560420620a8032644d143c20c8f93119d1d0f918f2312402003390b19397c184e7252047876721020603c04c008f478ccacf8e881919099a150c09a284071f15190e09090b1ca00495a20f0d9414048291a123051d9498019b1ba01a8a9392820d061487313c2e2e36433d3405310e4644354337070a280a14153d223d320e8670463478680a3a5e02b0dce4b0d4b818c5085838b051a3312372c4c5678447a7e844284681c42887448b0a81c62c1c211311171f362e3e4229222e390228102d3f113c201a423b1037203639181d16221e3b402c2a4088686a623070405c8cc0fc6c05082008f4f500710854a5148800b404a874585510080d18e90cc42914e4509834ecfc304929e858001021b2b180e40371540321f142b3d07350c270912211852025440240646480a50023450504074f8617128f9b118704c620082d0430103c0e242a2a2a6a30785e1a8474744a7e6e4824641a2c5e161844e8a090e43800886894e44c8428bc645840d95a50a16222b2843213839246888260a74506682467a462e641842382448601424682c28a8550c2060e8ac2c24401041d220f198d011d93039e050f91919b8c0f850f040a8109828b96931d16929f1d8a840522808592110322a80b0b2a45252b0f2a0339413b3418340700221709110a15163e405a045e7262b06420a890bca44c2c78b590f9d981a9b13141e92a183068b0c0336211a45721c3ed4e9c05931a819d06948a8b221a0e08169585128e1793949d8f022091048f09080ca186929b809e05181e82908a9a0c151210821f14981511119d210042393419192a3c821886507e589c14acc08ce9080211c9a0c8c951e410c43283f2c4e0a56604674840108e4d06464a8f208621941f9627052b30
+
+private def digits_71_14 : ℕ := 0x580200004fbc00d5ea666403bf70ad38342ac1315efda1506fc14066d5f8f5e3953519151b78c5c29f74680bd3c191930cfd11672a5fba80b828b788df242ae9504840e105069111b5025b10103532e7411e9f50b02b32698380160169a1801415005e0802e44dc2002d7b01e9dd234e99d2b0ea5040105d4418a7078060581891c5948b22797c6688ce2e7668b2a06e11a462fcf98406e002824493012a192f76dcc057eeda1c02f803762987868cb4f96805de9c39012bf4d042a25600f8024ac38062b54003e40034651204100d48802e0142e7080019265d70034049332e8c015640c0446604da086e47114851ca4006070f6a6cc9130419ad620c6ba22bcb275c4c89e76590013ef08b656b019542dde19210daa88268d314245ea100e103130e80a836b899c36005438ae95a11e01f800c9a10073080161801d1b847400400800334e7c03e5e300063f0090a008409988ae33e160c4961718a083a380131000702450dc2b1a79db2271510c500c42d887e08f122968a74a55024268ac23c2919788ea117284432d6e1800b00b5220002d3002e8001b2c9098030002056a01f0c320069c0ca8d0076b18a784d0e171040da514651c0050d2b1784170c423db0c763931244ec00a7e308a4301d917444cb1f2d14f9c05019b57e3d78e54d464546de3170a7dd1a0258040005cdc000346804af804314e60005e003c48c01dac7600c0a8c91f0004419bf7e3c44420390c444dd746780960e5200eb67b09da34890626181c30e62e8e2c00e46355c98c85844c7410711f97300883f2d0432a46f038e76509a07229a0c421580734c09138cc06050638b99022dabd009998020003bf70ac027000d0ab00098af00fda1506fc03a6a7d213784c4264294bb0565c72c78c0e253cf4ea506dc8a648a1505681c5ad34314152f04b913709c2508122453015f8f12fccb87420705526d8bc41009204631c9328c073a02001ad2209089565112a78bca96507912c80ad7c37c8db3338fe04652891833109a3e1b00c9c8854a2228bd03d36f52aa14944163d0843d641d2af16d12180ec8ba22658f968a7ce210200cc400ac0467c2c1801200b0b8c00a083a0070026200008d180ad46f07436c9d989569572e44f98384ac438242d4f452909f250464b402ef4e1c8095fa682151164004fbc05000336a01f801ebc72a00d400c8a8c0378c5c0053ee8d01001c5ad34314152f04b913709d2b7ec97061a6113a3e1a1230efd82b04450ba267589b66785b26e9959f24ac3b15aa0f9068ca24082d489750b9c20324cbae34049332e8cb00400009f78007bf0c9a139845863a3708e8440cd39f7cbc6063f0090a02185ad48805a62e80d96484cc040ad5f0c3234e06546920030003b22e011130058f802d14f9c005a017370068d4afa18a73017878919dac766054648f8702450dc2b1a79db227151357a999900efdc2b4e0d0ab04c57bf68541bf0e005805a6860050540178200b9137080012c8009f788409988ae33e160c4961718a083a380131000b008000bbd3800e400095f804d042a2000a0336afc7af1ca9a8c8a8dbc62e14fba34056007231aae4c642c2263a08388fcb980441f964004fbc02012180ec8ba22658f968a7ce010e2d69a18a0a97825c89b84580200004fbc005a0177a70e404afd3410a88702450dc2b1a79db227151010200b20027de010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_14 : @CertifiedMatrix case_71_14 prime71 :=
+  @checkedMatrix case_71_14 prime71 grid_71_14 digits_71_14 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_15 : Grid := expandGrid 0x301a56562054105270063a4c68644c307678525e266a2402568a8a54220c5473043c10140cdcc55a1041d9b03a10d9984030c1214020d0c5c76624064245a1a8c523908f43c695879d9a98881b060e9a1823022a3043132536763c322c3c54502226740aac88b50c801078ad0c68d1c168582198b0a0ca28c09200c150785068d1d1897029f1a0b94858d0b15871e21201c0b8392160a201513871d9b9812212f32253e250d10313e182514072b103a1f393d39371e241b84320232543460521a6e6a002c741918ccf4c4a0b5a1a879d8caa1a384c5c586a2a1e502446867876428c8418195a18c350a141215082f380c1a19293b1d3532411109052837393203203c321a3d42182607291d034604292900622e5e5248842e901c042c60949c3895010004f42c2474ec0910a8c83cacc8e829011820dcac102c30690518e49cd1e1587950d1a1901061c013109061746461c0518273d0f2405250466282e3a3a180a0a6c6a24726e0e900c10d48929d060c93a08fb52118293528524e067c068a2e468a262e32361600020002640e844e180a301aec14c0b038cc14f4a42898dc44c004b5392a18c87271407113e023f3e313e1666344a40120e68387c5c7a345c3a2cd1007034909084789828f864082838b88859597a0230d029119888d0b1888878b0d8f1a1891121416810f92a09716900594221a01028a221d05159b11063306381d01343d2d30080a3b321820332519352c1b451f3f3434541036300662b0346c08b8cca004e8d8f180020002199930222110e218f1d030a3f3d0a15781c8adc80fa2a10214230f950396211116980a9722a20c80010b8d0718a19b818b8608989104a29f1f8c908e95811414a01711a31906a010810d0d8b05898abb3f1c2b45358c625a4c5e34b0e0c45914582c4c55d9f8e15a29ac6312d262f1a5870622c8a2c16262aecfc70ad14d63189693178d2c38311645
+
+private def digits_71_15 : ℕ := 0xe003c00046b100fa30868ad10144895948c64805171570186657074cae0b77a18dbe1e9dd853c7a3436714320621c7ae84bdb0b1c14d00309a0bd721d401169ca065c8222738d500466f87a84ca8ba734152414c11c1f68349806e001970601a80009d30060fd815000dc421c9863e32909c50c41e100e38cc210d99c33504fba20e070d1044b81646d43e6880abf10e940902b008a1070295330879e14605941609c3812b57090ab52941519a118851ca124a561544e521662e61026c00200542510042a9900788001006f8601001c9004e01c822e9004214a9a003509e34511000a3719dad63155c422d882a88c8a0e2ad4536246472b64f5ba04a955bc047939b32395b574e1e011ac50972475929308812e76ee094700c99e242c6b6020d2c08220f1b5e5959c2eed3ba24d5c193c022000a64f0044a0041120199c8a7802400f003f0c680077024027384de9200722360075a27430048d82b12990ebc919471a23246b5944767418208359c63eb56224458b236d141b402516b801104168629aa760f883060614454648037000d1b901098004e4c032602cd8006016ac5800d084c013ad18a9f8086b15ac805d28e1088a9f4a3c14468b919568d4fbc48ddc8a7d01299360d8b2863520e721a21d3e7a0a6710c99c5c1d32b82dde8636f87a77614f1e8d0d9c50c8401200a5a97006998048e000f42dd1001e01b1d0201ba246018295104c805cd932982ddb007801cb66815ab55c80c9a4ee6012250102054ad7860c2d9a048859828c3a18730814445cc83ae38d58276e04c237a65eba5aee3465e01ea35f147be10997a84c352443aba29b23115196c6df460021a005601101448802b0052319004028b011570186640020ce5a981f00a8938654b7564c2b4187953f1cc012480f86b16e35041364db832e0da804e9983f605519e7ee0e910670fac740c51a0efc5444419993166d39722d419c324614602022bb30e0718543c91404751a1885dc3a602522d46bcb427e5d3a66e6ceac5b014433448a3a2af8d2358490b442f52265cbd9ba3a654050478abd2c387390d10e9f3d05338864ce1c8801b0000740344e8600012006c158012990e01792328e30088f52a36e3d6b63e955b1246811b0ee0f0b36396348b09b905e248955a7109252b0aa27290b31730813878046b15c1c02656020806ef431b00f800f4eec0053c7804686ce286004db832e0da804e9983f6054c9d109603f48c9b104a7c3258b0449818bc81a6e58b2d8af84ac7a19b04542512154c9e20200df0c021c9277208ba484295343509e345111c00780008d6200f440a64f2251044b33914f2478fc31a0ee04a7384de920249b8346e61304e4d930166c1ad58b0d084c9d68c54fc70072003443a00f9e0105300710c99c00849296a5cd3348e07a16e887b63a05ba246c14a8826623246b5944767418208359be8c21a2b4405122565231920145c55c061992601b80065c1806a000274c0183f605400170f008d62722360075a27430048d82b12990ebc919471908024014ac2a011390090b0062e610200b83a65705bbd0c6df0f4eec29e3d1a1b38a181461d0c39840a222e641d71c6ac13b702611b878046b102007390d10e9f3d05338864ce0126dc19706d40274cc1fb02ae003c00046b10084929585513948598b9840a23246b5944767418208359810201c3c02358810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_15 : @CertifiedMatrix case_71_15 prime71 :=
+  @checkedMatrix case_71_15 prime71 grid_71_15 digits_71_15 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_16 : Grid := expandGrid 0x506e34363050663a2840763018165a72441a4e0e160c608a188a326c40040a32a114a45420651540812910796911d8a9c0918a9043e233210387418603e0844344a0c849cc48088a9f91889a968a018b939c1110201f12287a0a025066326456544470427c50a4ec040c8d18644c115839415828b9d88970416170d8616939b131a07899b8d0498081e8d098a0f810414a011848c9501051187138c8f009c351b312f0207041006360844321c41141505030417382e37377a7e5c8a2e32187c1e262e66006ce4a4b4b008051099986a08d8a1b17106054202874660a8c58167016d0ac88e8984a2320a032833001c1344313e0246310a30000b081f42341314402f1807224303013b110f0335171f3f3b226234547668007af8c084203c5ce07c441c950850c5191804c00ca49c80b008f424f51819110cf428806000106c0088b8b130989900031193a10444628211a10150d081918310e331213161c325e48886a5c84560050180a003440bd10322831d9b218cc0193e30173c30863244502a025c500e5442465672262c0070063c2c2a828a561ce50830c4d828250084c09890dc44fe18123080b13120346330d15270354685a86625e74008a2e3c28300e222ed06488204c4440bc5c14f508e484cc244498085010d9007048589041588039805189d0f9f8c871f9b081e8d05128f8a9309a21b93960e13979f0f8f9b8405933c2f2e053400420f0828191e441632411e040f1f310e1518425076708a585ad07c2ce1181c5cf07c9c995868a84011418128908859a8992131591122e174642370cc148402810d9e84221500051f87009d188e1a1e821c94808092139f12a313929fa120170182978a848f968aa3028f85079a8d120014139023208593860641300e1f4666301c104840e4b8350519042c9c3032098070fa333180e082420725c1a828c82164e181904c0387d1998c07041210392e0d41
+
+private def digits_71_16 : ℕ := 0x1c01e000469a0001c84469ce376ae07096a6c9031461c20327401136b1daf6211b8980dd98f8a4a12c249d88a366c8845e9588063186ad220c8ac68d56085b191ac64e441856bdd992cc40114f044467c699332300c446c58080280229f6600c25004dd008cb4bc600a979a6e622900055b271b10503384dfbb1eb578b86716bc1ab0ac4563cc083ce0c434a2c3264e0911b7e1153a526441268b479a4cfe0982478e434e25b8b30cc6b110ed88c26394802914e0e52349a250b401432020803a4da006a614006c380108001ec1007150032001ac425003d3b111803271587847800062410395240d2784f55a780082b15a6991820b569582314b34c69c948274f0d7ee0d8f421cf011a6803f025e2877cad026540988f64f2005303231e063cc268c4d88b5e09d8c56ad0aa6ee1eab0000b001810d001ab801c02015b044b002c0078014148c02e508401962088a6000058f66ed11558905465cb500d56a808416e403068ecd990a0da994695a0738e889c407c4a57cce2c50f1148a5a0924184504932aa48c640398115a000140114faf0061e8026100460470b8084010ba0e000247e000b38ad8c0000e4084021c7928c751c33ca06a47c8c7a95c1dbb324cd49b3115e1d4eccf8f220ce8668348aa0708e245845a3d0044dac76bd8846e26037663e29284b092762000140114e01007db8026fc02927094006a020966e00d3c5c0170a564030000f4dc476bde1b4289032003d7884a65f2c8601c860aecab12e6d344590c83d788980052c531c7675b3d64ccfb056d8646365d1c176697ad5c35e3f42dc6c31881a0a1cacbac223e10e4c646861835ab178a403900111804e00e376ae000e0025a9b004818a0061c2032740008ae5b1b407d3257c662c504e83974608d226470793883502888fdb2f2e04a453eccc2526ea32d2f183c65504aaf71102b91e181a17a39eaf44f000a37007180038b90566cc1a020223a08e000382087913c6090d3a80f2662f5cae3205c184c1c9b95694b1900d04ba5e5170d445483474c0701502099c827d9390655c9d32143170a0c3341a45503847122c22d1e8016007b300ec0222ab1200140232e5a0100d5601501082dc8028c5dab8c820141675a9086add128a6411522c582c7ab10c36278e1458a00148a707291a4d1285a00a073c0469a004401b5801d805ec423700240406ecc00f8a4804258493b10004a453eccc2526ea32d2f194148af909c44c11c16caa12d2ced38726e882c6e44507507d7055ea8cc13a4da3530a1b0e210003d827151906b10947a76223327158784783803c0008d34000161810d0d5c700ab608962c3c505235ca109962088a60200a453ebcc3d2612302385e121741c0247e059c56c60300680069154001c200712005845a3d0000a453804fb726fd49384a1ac12cdcd3c5cb852b201803068ecd990a0da994695a0072111a738ddab81c25a9b240c5187080c9d0200a008a7d9803094013740232d2f180010e7808d340058f66ed11558905465cb500d56a808416e4000280229c1c0148d004d10050b4014000089b58ed7b108dc4c06ecc7c525096124ec40296298e3b3ad9eb2667d82b6c3231b2e8e0873c0469a02003341a45503847122c22d1e81025229f666129375196978c1c01e000469a0000a45383948d268942d005003068ecd990a0da994695a01020039e0234d010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_16 : @CertifiedMatrix case_71_16 prime71 :=
+  @checkedMatrix case_71_16 prime71 grid_71_16 digits_71_16 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_17 : Grid := expandGrid 0x868a0c5e6e0e4e5c3e6c045214042e5e24065c1c565262385e1482784c364a7318f0503cf01ce6204130717230117201b87951146090240460a38884636627c4a5e4508c8e82091d1e9d9383138d1a8383103f2744053c39781a1c5c286e884870204238fcfcd1048894c4143c31b971ca006118f21858f1ea111879c93a2821000a31b22001f940b908e01110d9d162301958f9d8a8e230f838590871ca70b223530440920452e32262f09093f231b3b2d2a1c1328372c521a64082a102a546c1e4a409869041cf438dc2c08a0d04071d1f161950462e083c6a3a763e28641e2c34a95928001292821091a18152b312922042f1a1714232f23150230110a1c3b030a2834431b3c1e0a17353e4243313216061e246418003a0105000090f11070bcc0dc001c35180414b0f464acf4604c28a0c118c0088c61006c7860a4ec4055e858c179587180742382942211c432c450f0d3a1d4341131d4210302882482c6c4a6c4a8c42440c0a70e4a048edc93869a019a1a3e1d0d1716267274642868588a6a82824a7464025c54501050844e24761c48890c6ce0bc84a90c48843ccc386810a8d1ba31921af0e241e1013443e442c584472447c6020667818761242708c4088386038b470209500ec5118b480d834dca5d8f089b81982000a18b109391210111a10b8c120d019e9e8884231223108914a2019521008e849287118000122a271b0e12424536163e3c44143e26011b2f3d3f132b17240112148480422216a8b8a060f090c5102080a4e059f1a10081e951e0d9a0c9817998dc3303e24227a248ce809e0580008920091f1f9c009587890e14880b85218b800f82089d198b21a29fa32183929782148e8d88151a21059c1f10900c80808b9304178a9dac16172f103d207a6c5c6810c0d8d0907020bc54ed60b0b97881e903d362e3408606c684838105e2a76b0585cbc40f481e9b171a04303634241c
+
+private def digits_71_17 : ℕ := 0xfc034000629c010633930f44ac3eea10776f60150705ebc2c185085ea953832110371e21a3b78902b3600e0036c11f076cac9a143198b1303a1a87c59e9202fa29036988ad68f09a480ba0a12805fad02722285e6e02b19198001e0120a8001da800ac600866e23b008dfb4706c5a90c2081f448c4c05ed22a65e08ec501144858ae078c20ac0c554317053e7849676015a9406592f0e490bc524193d5484eb82a382b90400eb908292bd8ccc1b58640ec65a941a45481d145a1cb396201a002c14e8016089803a84045671072f002560002016c252bc0296efca8010b1f39480c031490c143431120a1e852b386fe294746110f20d1ebe6a6da3c22d0d2572d400e0c5178e04fda018a717b21e797a469188c2825d32572508c16a143c47c002415cc81b988896ac7ea029582d478f62021804319a801494045560118100fc03f00d004636880291a2401f4e48d2e00c0e29843a3387cfd5b026a5c2c046c0a031047a31b0441880d5f230259b2a42b12b38ca491416b92296e8950f2a8dc40610e32b88b1a4346b140b26bc00f00908c20071c00566001567098806400f202200a2a440203042d4c80742089742dde3e1b156361eb20421cd9030340c5b5026089000241200e79db27ca56a86089b27027a28570e17a114217aa54e0c8440dc78868ede240acd803811802d0095ea100ecd8074dc01d3f101803a009884e016307e006c60304f80144d79a54e113952821c358ee022023ca2d16f46987ead6a3462e21c52b8b2466bd684628510982e8a45370070d68d9c982eb1dbd7a787b46cc013384c0a12364d04140c4c084ca9ab1723101e3a8921e12b60c600e4c007a004ac3ee8042001ddbd0100a830105ebc2c180081ce98a788d072442d52c220c5bb63e8972738dcd3a5c59fad76f618544c07a41501da8563219b88ee19d605910460753be106009632fd00e0428cbb60ec2ae84741115cd9bb2020234272be040528a02a28b5fb708bc52e403113a688d23f741d90104e8c402c0da9202b40c1400808d565610552f9d1d8b11bb86a6c5a04608326165543044d93813d142b870bd0b038014c2003804670f9f8056018135201c2c0400d8140620801af1997051050f86d0dc05094c0e545912c1a51f014ae08840f197a86f0232d4a0d22a40e8a2d0e59cbf680629c142002f5401500706422000dc00f10d003b789000566c01c000c07a41501da8563219b88ec5831e54084630d9bf4ce89303ca8cb5883848d04599b97a4c04574558b42c14e8b044cea18ace20e5e256015b094af52ddf9510b1f39480df8068000c538018c34319a8a4b155a30201fbf6918da2523449f4e48d2e02bc7a42308e385660ab384c591e4044a2a45018216a6540060011364e0009e011428070e17a101196a57a85d9b74dce9f880ce93109d6307e36301827c7a31b0441880d5f230259b418ce4c3d12b0fba841ddbd80541c17af0b066000780482a00076a002b180219b88ec0017ed00c538c0e29843a3387cfd5b026a5c2c046c0a031063005a01283480152000e8a005a1cb39002842f54a9c190881b8f10d1dbc48159b0070023142884c1745229b80386b46ce4c1758edebf680629c020143044d93813d142b870bd081603d20a80ed42b190cdc476fc034000629c01196a5069152074516872ce47a31b0441880d5f230259b010201fb40314e010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_17 : @CertifiedMatrix case_71_17 prime71 :=
+  @checkedMatrix case_71_17 prime71 grid_71_17 digits_71_17 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_18 : Grid := expandGrid 0x726e8c1a00583074765c5c8c6a2250664410623e42386424688a807a5840004e3804d4c0f8c0c998f0990a0911aa0149503868515370e2a548c62145e8670206032807ca0700131e188f83952098840c05881c0245200504001a5c4202001686541e1e323038c0104ccc20c8147a086201b98148b899f838f869d1812180d039090151c9193010621800c1c0507080f82899d8d9b078922849792871a11823b2644193a4515084616274115232d3f2d17270c33373a1713088a2c5678721054786c0854c4a4c4a8dcf8903c6da0ba19898bf172346422c484e380a2a6e5804505a41011989d093a011306292f440444220b020b0f29172f0c03071133103f3133450831193d37162e3c210820392408363250505e828c384270d10c14e0a07420b8808098b41ca0a43c04586078c0806cbc650918004090107c686d140518b10161501890e181bab313722090b1f2c00191a350b2e383537083f3c260e885a265a481e1e3a2e4a2e4a9480e05014da10f9388228f131b2937304a864a7c507c7a142854861e3c207a766e8c8c368c184a60225642a85024d46100fcfc3018d05c60dce049c189814a61207460d3f383d23332c7a70347282728c144c341888443a109000087ca04c511818284ce4a02c181cb0fe18a1d159a9b0b838e229b04168d838aa0129a8b1ca2839e820b9d9493228f018299961b029d81178d0d021a0411191d181e0413081b082018392c0d301c3c44430d2e30173c7834825c7e4250847cc11114d068509c8091b1687a10c1d8b1b9c889f0a819085918f0718183c1c4e551a01c9096230da29f9189a2190490041d170f9a840ea2098d1e151a02058908910294049ea11c911ca1089c0b138a208205928a078501050a8e0b1981090a3b174588708a5042069c6ce440ac547058cc084851d8ba2c438452821034e367220562a382c66042428ec5d1621c22941081a71b39102b
+
+private def digits_71_18 : ℕ := 0x118045000591d0111344860813c88d629166d40c64e0a28388e630e8cfc0b010b16c5701dc187614bc670b4232781021c1ac9ca530b081f24b22884cac832304e01602fd51a7edc9a3423e3403ca440266780ab3ecc9ad04958005e008375c0169b00211000cf5cb600642061c41925223c83f509dc0f88883a06e253112cdde0726e9d4434b012100895a332985197eb4c3b80e549648dc64628a5c81668a18a808a1965ae07bf8814d8538ad3244e793b0609e10e7621b856e544085e0058038f4b0076541004c340083628498008d480080138216240040c59e0073092bb3a7c044131081c0465286025ddbc2684ea6583188c6a5da0044b4433544200a6e55c9e3a806bb351a281647632a8c5413020100990295dbf5ead93765119a028dd28d444a1895eb9e405681b03330910a60018004ea84807ac4037740034346a80280114005726c02e520c03d7ae943c00bc42f588c82058c81040ea841e86b129f87117af20084aa70210087ae4a978c80144603e0a57e94844081013422dc1a132e1208103df860c3dd1608bc02f004161a0089c8010300257415e8052008192e019ba6a002984cb92003270caa8a1c9a6310d507509d0be2b19b3e8258e0466b8a3f1664c3d6ca8cae308012e5ca07286c81b88751581b8c3a33f02c042c5b15c077061d852f19c2d08c0030009d89b00a80006e00013307c4001c005b90401a9d2401c4630320808c7e31a02c10225a1033a88615b33c8842e12d434514c430a009cd9c122d1b16498e185c61c236e28a97030068a7f0151c8c2c28854a034270bc82e6e1e1807cac012370c4453cbc62e00ec286829caa2862e2260112180040013c88d404500459b50006327000a28388e40178a25f1d5ca440721093ac2cc95986e81e940a901b773181b70468bc026c17906eb969b108833d72d9a0e001842e86e1d9f71156998114c2e402c62834263262afe30c7ee9b360200337267a12e52181ba829cac202d8b264075d2056f5ba95eec9ac704169c3004f850ac07a016fd3901a3cc9b7479b8734ba3141019c85108c1190aa572e503943640dc43a8ac0daf10017ac008c01040b19000400207540041e86016253f0e200605608c6aba09f2081e175cb460030bd00c62401325e013965e1d30302e18304f0873b10dc2b72a204468a0591d8c380467e00080602162d01140380ee001876140178ce168400c17906eb969b108833d72da30030ec9982f0d1c56ee5d215604b43805011e7ee46ac38ad9b8628d78b38f4b3b2a0930d106c509308d4844e085890818b3c73092bb3a7e3008a000b23a018304ea84bd62ddd06868d5288a15c9b5ca41bd7ae943c02bd790586913910312ba0af5490325d9ba6a14c265c917005c0140e5001b2000dc400751581b00c1827626d5006e009983e2070b7209a9d24e231819057af20084aa70210087ae4ac44d1218204f22358a459b503193828a0e239600178020dd7005a6c008440033d72d80018d140b23abc42f588c82058c81040ea841e86b129f871180060013c21c01d8800dc2806e5440801187467e0580858b62b80ee0c3b0a5e3385a10c2e30e11b71454b81803453f80a8e4616144468a0591d020172e503943640dc43a8ac0d8160bc8375cb4d884419eb96d18045000591d00c18278439d886e15b9510217af20084aa70210087ae4a81020234502c8e810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_18 : @CertifiedMatrix case_71_18 prime71 :=
+  @checkedMatrix case_71_18 prime71 grid_71_18 digits_71_18 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_19 : Grid := expandGrid 0x2c3e3e0e025c7a843e880e3a4c68426680444e0e12422a242808724e42624a4e7498a4c898f02161c9d1b0681842103838191c2414305144c862e28887678361a1084d90c3030314a0869f0e8c9718891511160415140e1574622034603a46442e2e446ed030746814e898e438748151898849e0d9c98808e0c8c9a070407210b93059f8b9ba30f0c0a96978486210a8b0d9c00138a9788179b088aa00cc0011b340a3a09200d11220d290018023d2f153720031a3e430c3e346e8a126636426c442252f0a918e050e8f1010df9c151022ba0d41125a8c144e748c4a0a1236267680193858d07153b223e452839201f2d01301d3d1a2f443b042a462b2a1931081e4235413b1c3342070b313a0900422b8280844c7e121e1ed44864c8981cac3884d8ac285c248cf8f824bca07c9838486cfc3518c11018385910c4fc1cc07c8581a919c141821c53b0a464438403441284025052d2b3c0e0c2f3e560c8a7a2e086a36564e4a486e2a901464b869719229b0089a339190d1f2d00822a6e265c22803a7a5e728c0866662c021a4636725486764a5aed08dc98e07c3c6c583cc818b0d8ed0881f138c0e39053f3044173b0926564e3000124c08446e2e0e28580e263e68f4a84110fc98301000f41cdc1104f45c51289870b9a1603170e880b0d098e1617900d878d112299909f159b9105000a058d1116068b1499a09c9b0c0d88b32a1e091515231b4630253e4543073d2510453c04414305200e66087630423020f510e48cc00428dcd8cde1b9b0d9518169e06230e9d12841a8631010603480410d89901c11051022228b161820089e1883059906858b03839596878e811095831a840a1f1e95008f939a0c1a16838c9b8a9c0405859f0a0681081b04069621420b2b193e46784644081054e1186040d82034b10a105958c9f233c232204082a708c30206c101a5885082cac64f919e1191020415384618
+
+private def digits_71_19 : ℕ := 0xf80420005dc100402c230283391d0c38850e1d3078adc0b5e9459802d0b0d86b0a991cdcc9f846e3151685288047ce4260f591870046a4585dbc422e4aac08cc80084842bf401818c289491c1c99e911a4c44276f002a807d3006e002c44e0032c0005a001ca821200e900c6ede345880cd29347c045105222e0ef453e341530166ea3353218da75709eb84c0db195871ead526460f423168e60d4e2c042163b242d33f3041aad46a838f746a0c534ca2171ed41b84a013b73e2d43a1400c80688c1800228f00464800d321d82600619802a01b940c6801f54e910066cc5bb3c0802b3af94293238bb24245908263531a4704839704d8a04a8cf2e4679943083d19466998817cfa1017705e438cec13a422c8857ed8d0c0ee429e06e92175228b9d12111bb48f002a3ee53354c9d0a55601f00322d7803668005580119850d8022010801b605402761100085621a3400b551148e4400321a29f0f10f1862404b738ed34440d49873cc5d08128488d330223c12785827c742982c2cf298108c075cdc081502558e20dc12c4494037001543f0110e0002bc02778494007a00b1d32002922201e0f3aec7007044927865561f3c68d8326f528e5cb4e991860c910af999a4281a202701dba06108a172686a3867429b74e041f16600b42c361ac2a64737327e11b8c545a14a5c00f00d42aa00fd6804e9800e1254e002a0201c5600c9220019bd3644d8016dc0c62c36090304570d667e18b7e79f46628cd243cec7b0386c93a0a29ac348e07b070e14982460f25846e1894078190687223b28b4fa784a51938a6c53a547889082ce0383c5611a503ce172c30a9a00f08050108c0014003391d0c007002143800e983c00adc0b5e9400644ada4486894380809a8b3a3e09c00484988a120a71a74c9f82184ba0e99b85889c32c02d072a0848db8365000654b9e2b2e74f161d0dd1858306ac8688a4114cdea67a3973a020160f78c0c3c0e89d891e860292e2071c1c2df0b5a8d18b581dc3f16c5c271ac913d363d93f10e17202e8449148fd3c14cac093629820710dc9c030a10b934351c33a14dba7020fad54008a400e400800643008a00f878800f1862008096e71d80428821b590cc1842a01414259bb470ac9417631bad1a188268a78d8e4ac4b8f6a0dc25009db9f16a1d3e8405dc116600016800b001b0d615006400e6e6401f846c0462a2d0a50099b85889c32c02d072a08489311ce4fc20f092100c39c1326591ad1271b80740c01f3ab419b8cb4519688c18114791921a643b04c619956e5031a3ea9d2266cc5bb3c09f0084000bb82015be322d79b341562330a1b22846d8154ec22085621a340295b8550fe21c02bd3bc24a1e963a6429222f079d76390807200d0d460219d0014d8074e041f005c7b50aa9fad4e987092a70ac038acc9220cde9b226d34440d49873cc5d0812848900b08c0a0ce47430e2143874c1e2b702d7a54c01b800b113800cb0001680072a08480017d080bb82b551148e4400321a29f0f10f1862404b738ecb801e01a837001280009db803e2d43a002cc0168586c35854c8e6e64fc23718a8b429583870a4c1230792c2370c4a03c0c8343911dbe8405dc102010b934351c33a14dba7020f814cdc2c44e19601683950424f80420005dc1005c7b506e12804edcf8b50e934440d49873cc5d0812848810201f4202ee0810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_19 : @CertifiedMatrix case_71_19 prime71 :=
+  @checkedMatrix case_71_19 prime71 grid_71_19 digits_71_19 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_20 : Grid := expandGrid 0x1e841664703c50800e76863a1e462c5c260608325e3242620c1a106a2c342c8a984c0028480c807101a060b9e0d0b0a1113892b0d0c16010240345c7c5c32227a52202c0c7489704900a989414181b84a0ae041e0b120530027c1c2a7e806608141e0e18d80cd814e82d1800d0317949c110f998a01140e8602188b918a0a098c08019e03909a06209613819a951a01859905820b940995a312989401171d454015451f1210322e0335170a1a122943421401270c03140d3884661448220a666a7482422c3420302c3438bc8921e0b1c1a153b085a781a3a50801a8a50440e1c0c304950e1391a7153b01161f13463b0a1e101f36313a3e38041926283a0203381e4502111d0529082829372f3222431b8844866a120a82043cd484cc9d011458f448540c447088d400b910389078d060250c951834e8b514348884e8f88464f1602179212000a03253130172013290b3f3b373b3640081c3b00163c5204667a263c422220584640604cd09c2c998808d9a98928140283207421842583c240a7444247a1a241626723c2c0a30241666761204444670e0f458ecd8a8e4603c9804187050b60080d06242f05321f322a4507061850820c324c043e340a40706682861ebd08903088aca8b05054dc88785c84148c2189203099b13849f1b0c0c12958b94081b990b009c1c111ea29484959b90069111952185a31e05901f861e8ea0893907142a1b073105412f3b143b10161736102a1c39333d2d843e748464620314a074d8ecf0bc28cd18fc51091161c089e9016148e139891848399072d0958765a1c78a15998b8c091388138ca10ca322208e9990939480970e001b0208230b9d96818920068c920f851788a286231c90a11e8a128c9c9b0492839e199918033b4411024c547486405200c0e0fd181cf0ccc8c019da20881262a3a4320290060707e8c0e786664600ced1044093151d2190148030383f46
+
+private def digits_71_20 : ℕ := 0xf40360004938000da1c72c45075459342128d11a5869ab7605e0326b05b9828fcaae6a65527860a10d22913811cdc89b2480f9f7670cc06b0933864c03815869f321d001023448d306649d2e1c493028c1059218414b0684890080010933c01a9e006e200448472000d9ebf6454f257250e0c86815a71651f857e29e0d8ad9f3f24860313ee968b38d83015e5d13106b8b4024a5d221c48bc678743c50b1800080f1a38630812f5cbce823514da61274e18162522d7cdddaa02c5bbb34017805e646008a8d200131403204562b700681808c00a3d4b0001c2cf518022393b862f403a4b10f4208556845e0c428209838f542cf88061d7920019d008a7440008e819528ecabf1af5b0124e02aa2e9d4405654bb8560dda92e7e29c289d7367c4dbb31f19da64a50d9d7838d173688b254401c80847420018dc0360400aaa110800300d802330c401180e00065ea10400050a15049158276802267251ec058619397e9903e18ea1224cdd79940b02a160adfc560007851c790bc58b059674999ab881001b72996a20c6c10b22440400085cad0074c0037080425a763004001d086401a441e010183419a001aa818c0b0c48e0ef09294a747b78c62336162a18530dc84312c1ea97841b15187e117510c4060635b0d429814480c9ac16e60a3f2ab9a99549e18284348a44e6000b00250930088e00763403e08d54006c0141608012c68001e3e368998080e1ab46e60f331a890c2609d8455634a3e1e0181a3eda103641cd3c80c0c824f04e933eec01a20b97c41cc549f340c71f403cb9978b489164b572c2af83b048004466e0c4902834a8e0e9c61308a42008ce01b40071c806200507545802601084a30088d2c0069ab7605c02c64140aa3400f8b62184ae881068b76fa1ad6cc093b4e344818718f184c4a0212679a9e37111211c80f3806cd91026b4339748453964362a278f622d621cdc25cedc2f4a345a802001038ccd08b7d186c1786168f8b0d808762509c0d113bc7a05cb7800980e46adb43862c0036a48d8c30a8a197b01db5468e0b76eaca8532e10218b0cba886203031ad86a14c0a2142800a82009002b04ed00008013392801ec05800c3272fd3006a951971269faf58280c30a3094244fdf4560d81913a4cf945ef492e30acc0b12916be6eed50162dddbd6c0493880c80358201b803051f9500b803532a802786080421a45227004a0212679a9e37111211c8039f46383a26a1c694050910f12dcab81ebe2a92ab509c8481ca31a48d2f5e6464546904c56408ac56e681c628f52c03859ea322393b862f5e806c000927001139847420c6ed811554221036c8cc312301c065ea1040024602172b4e98370a12d3b1903a10c9a441e80c1a0cd0b8050021880c0018d00d868042981440060589424d11c7635f046aa1b282c112c680f1f1b44cd03e18ea1224cdd79940b02836871cb1141d5164d084a3446961a6add8172402000424cf006a7801b88011211c800017ad80927050a15049158276802267251ec058619397e98c0016004a45a01f3700ed50002c5bbb010193582dcc147e5573532a93c30508691489c99f7600d105cbe20e62a4f9a0638fa01e5ccbd6c049380200ba886203031ad86a14c0a20125010933cd4f1b888908e40f40360004938006058948b5f3776a80b16eed03e18ea1224cdd79940b02810201eb60249c010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_20 : @CertifiedMatrix case_71_20 prime71 :=
+  @checkedMatrix case_71_20 prime71 grid_71_20 digits_71_20 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_21 : Grid := expandGrid 0x647880624e3e7e425454184276143a6048082246446e162e4486461a3e70087e6888291474508832214031e1e849b0208058f041f4207382c087c062a78246c6c0e5ca0a8ee30b159900901205230e111f453a231a1d183418260e28582802607a840264e801144cc46098e060a5d080a230b02828e07169a060f2181948780a11f1f0c909a0f15169188142282009b1906969687938a898d150a89948e9a41152100074023303a290b181c3d1b362c3c1e2d2615060b417e5c7a467a44226a36482c7854bca8a87c4c1c68a8b08088f0e46443f382c444a5e8a445c46446a0a34b4255a2988e98042f04083f18273023312a051114231523261d261f0a1c1f3045431a203742403d001e1c2207211f3750668644786a124648dc7d14686028a0a0681460f0b4e02004703cdc046898905070451898100428cc3c4c8cb8600cf030b1c0b928703ad27432d08412b091821421e23000a3e18000c405e0c7a164678328644524c140a1e387cdc50fa017068b1b1296c03a1911311e246c34862c2e2662005402224a3e6e767a488a028a387e445a586c60ac4064e8ed08484068a508cc48f1812098bbf03251d11260827202084844004608012822438202a2a3a5e104c989800846810988074840850387ce4e91060900220c9e228280928a0504869b0516a304a11f1701098b028e08059a110d9b10950782189f2294181c8306150a2545130c321502131c232220240e2546131e12283e1c42521e46565002501850d044c0bc646c4c28a198893080795080a88079e8f09138392930a193256700cb02030c8a8b108e1f15831391959ea3068a0516110f949a978c8784901916970d9a9721148e83071421a19581870c1e06919018a29c9a801782070505853e3e14023e8c6e804a6c34746c5110341038282c29f1f0a011f46374025361a3a3628881a081c141614f8f85008fa31ba0129b0d1d1b14440d
+
+private def digits_71_21 : ℕ := 0xd000600062c3000008078fc01d84f1c987a180337e6531b8cad9323ae45b424a9b25689de8f683169802cca8a54a0f224692122323091a6085c0b48ad30118613b8243c72c72a9d9e64390a97a614a15b04715023478a2e64e807001889600012900cd18034d014500354b1711613d5c2539c40618ba000a028488cdae60d94385ef459e5909920107ce90321141b36e989c14799100489a2a7a85bba30693374f18f3c0e78e1216f22463cf109e16fc33f6ee53a370e4d2a5b002397e017006e05800825a18076d003018b07bb00f59800a00f0614ec03f4d1198044a0e176a340137a9919f660e02716f5f8e5a9201b6ec88451cd9b941209a3d4a88abc22e9ab284407076ed03018b0c511283473560fd51c28c861970fcac44650e307ef8e102698d1a0675e3b28d8e2300fa20e4c002803e199002e14036080229410840270018006524002f569402e426ce1f0031a983510aa96c098b8423903804a81c22d117155af8c95447112b28282914255ba5690974232b58b86aadd8c425a21083012b3082811a001e343107003800c408b00e5580666400c150ce805801a8d7200d3e2800b8a149c6802a255030a4c42550c178d62e194686f13a866a401c3e9419782992075cc4dad2505c12168140f30e9b067af959764c8eb916d092a6c95a277a3da0c5a600b32afc03700e57810004d00350003b64d850032020c350016870c01592528a000640ce8a16d18854010ab6803ca9d7c0c5348c50e1b887202c0c250071f10303363193044644bd1a58f2724441367299b980e792a42ac9b8f5c9070e34894457c581ba1e418257c4958b3020b0e18b132948a40010001e007e0001d84f00390061e8600019bf006531b8cac00a56b5c065ca9b2b06d9cc008d5bb474393aa5aa559a7a656ad5acc30c7075c3112c0129668cd340514da10b0c5ad57018c25aa91b62518e81789880d3c5a00c40a423f546dc3202001337e71533364cd186d193bb4ee559f8820bc5726460a88e482a7618f1e624d58866dc382769202d0ecc4926ef8d3e84a592438c508656145af2acc90b40a079874d833d7cacb8c6a00c1a011001552d81006201c211c010380401503845a200628870922b98811a7d7018ca5423660c7351474225763ce3d564c2c44c3dfb7729d1b8726952d8011cb40c062c364c801d7200580684953600940344ef400f683002d30059950075c3112c0129668cd34051562282906a31b19bc30869e2a502c9b24c1438c2ee02897c35eba3095fae6e058412d0ddb4603160f76f59853c1853b7e9a23344a0e176a35a000c000c586013053e199170ad824528210a70c194905ead2ae426ce1f0271c31022dcab666460a86756351ae4d3e285c50a4e3490016010281e00c3a00d83007af959700fdbb95e0409a3501db26c28cc186a16870cac92945017155af8c95447112b28282800201e3f007613c7261e8600cdf994c6e32b3a01c00622580004a40334600d34051400168180c58631a983510aa96c098b8423903804a81c22d11f806e01ca74601c3900695005b0023900c991d722da1254d92b44ef47b418b4c0166558223225e8d2c793922209b394cdcc073c952340c062c3020090b40a079874d833d7cacb813ae188960094b34669a028ad000600062c300fdbb94e8dc3934a96c008e57155af8c95447112b28282810201a0603161810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_21 : @CertifiedMatrix case_71_21 prime71 :=
+  @checkedMatrix case_71_21 prime71 grid_71_21 digits_71_21 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_22 : Grid := expandGrid 0x5e7c46064e7c52605c5c46146a647066081a3680504c6c84146c0c788642502ad44c608850400e10d808d1692168b90859b132d330a292d867a468a4c6c5c0e70428cd4ec74c9904939e861c0b0e8920842c3b461d32213438327e5c388c101874666606ac6840c46c34288058b5e0b070584210b01141b951a04009801031322029716109e830e1d8ba01d16949c100b9d088d841c859d9e002318209e322f1e2020451b4308160b041537262536152001022e2b1a05413462725c80825c466c806076cd18bcd9102058d0f0693a300230d250a08625204328c466a8442803c7e2ca4b809514a138432542301f1a170d29103544190826323e0e3f351419144227341d133a431a330d4212092025164404581242140412046474ac9c4088881090f030982468a804f4b8e498649c18d50c00ed184484380d18a0b8189cdc2c0a30d918c199b054217223b07101d201e323423262a341c38273c1372721e2a60842a4e0e781c3e3e6c249418c438ca08013a19786113e1e111856761c34347844801286840252862636322a023874423238142c2d10e0c86050c86cb10c1cf08c401c74761091c8b100b3d0118351c162726806a42366a1052366c7c10220a4a304858303c70bca08d08087898d8d8c8241818a8f8d9d178005a2011c82059b808a9c8e8fa320a19792218f098c8fa28e208f9605000499038103198c8a181715393233271711334529431b24243d2e0a1a353a4629311144047a6a76887e4c1808640c60506cf4f824549891a190a9fa1848d0b13111c179a0e94962b0421465a5210fd007099b8e8e0f9a9b8d0f968e10938b8a159aa21a1994949711958a100884190e86a200030a169305961416811e229e0f211c1a031096061a161b3e090b08242b723c485e2868f460c0a8a830d0b0d9f0485841215b91e242f14347a306054541868586cf8242c2090adc8f12178a1a3d18302a2a
+
+private def digits_71_22 : ℕ := 0xa801b0004800004863276543aa29083bd0cfc2b434a599c24e1046145d02c8af9c444e4cf013254cbd04c9034181c24482ade41285a23a76a63301864517650de8d7e5e0ab0414998401d61907122010711c9c2a4d89842bd0002e0080a420012800d09801314f2e00d62ba226572e7d11e8d60701293b09f186ca4005590102001098380cdc03048b03bf529dc993ea05072cd0eba7cb0e3e86b81c3429960652f519108116011c9dcc34cacc30867a0834035fba80b5e0018a9243780168048d61005ee5e804ae80080a2dbaa0098d800000080084c01a2c80d8082597a34e28025684198c5431b8f2230924006a31f28ac5ae390cfa08a1d4957ae8eaf80550bf7650c0d5aa8d81200083c0a048165c9173078d0f0420f501718310354e4dc2a8471d010c0ca0e4a1969240a069778000805e59a804454040860212d82ac01c006c00d1a3c00180f004374a11ba0048f32305c38f16014a93c7028c86c4d97567c426168a31a5c484a044458c26f044a56a7460f6c448054c347b61edc82024791b48c500090114e9a007c0170040244002568068b403648f4d8030020106400b421000e8b42e4e000cd20461e69fb656e8c436ec4d3448794436ae901e2280e2d36c513a5b197b22adc49e38c133544be00284e61c6411851740b22be71113933c04c9532f4132400c0200034c3b000c8007878038363410050010844c000986e0131c8255500404054340b1bbf1874c8528061144458f364d18dbc410d30040bc6820e3e33e85161404250ba6230a0bb7e2d512050518550683bf1465dc20ecd51d22286840ef971b7a4e2ab5eed7901a252a12a31086510c90c00c9d802a003aa290800700f433f0015a1a00a599c24e00370ad2196187013046006c17a6969810e802104ed13c4a0000c2b142070080b901484128684c4c53cb901116c0ba1161122d82a0f105e18e1a6a2000c0a01dba4d0c09a7ee582102000207d19fc3727e11a2635e2f7d18b2a381a2100405e044218495022da9468956413a819be76b8b8b7ed9dc67e8de1e4c7ddad243410040c60250600f1c6099aa25f00142730e3123c01918005c0071e2c000520149e380028c860189b2eacf802aa4d432a3221720859af54f1c390ac9d237a2521980088317a5c58034481a01afdd405af000c54921aa3604800411800a2e010005915f380110027267800132540197a099200080b901484128684c4c53cb8f115c8c53e4c30697070d0440081d19365c0c07e3161266e41896c61e2d48d612f72f52ba10145b75498d800200213345901b82597a34e2950036000900001e015e59aa22b021c25b0559c363468f0301e4374a11ba027cb9009104ad68b5b247a6cc4020c8b4210745a17270f0038018266a0112f010010084e61c6000d00d30ec1907879c1b1a0942108980986e98e412aa8426168a31a5c484a0444589218c9d950ea8a420ef433f0ad0d2966709384000b80202908004a003426004c53cb8001546c0900048f32305c38f16014a93c7028c86c4d97567c18040006bf740202d00f000018a9243008230a2e816457ce222726780992a65e826482021285d3118505dbf16a8902828c2a8341dfaa36048000200f1c6099aa25f00142730e301405c80a4209434262629e5ca801b0004800000d00d7eea02d780062a490c426168a31a5c484a04445881020151b02400010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_22 : @CertifiedMatrix case_71_22 prime71 :=
+  @checkedMatrix case_71_22 prime71 grid_71_22 digits_71_22 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_23 : Grid := expandGrid 0x87e8a62486a526e301e1c00121c0882206e76105e1c10624008527e484a70641498780814240c719198490a01c878f9d1e84c1231b1e453e702c8820824460324008c840fd89a02a291149d870a0f1da20844443d2d2e0a8830460e7a482c467088025edd1410049470090814dd20b1218a303180b9b2323211e8914a20b020f9c9c0c9b84101e1d89891a10810e96a1801c99009383a28d1b9c88140116061f230e3c370d2f261a1d3b00253e17043716350312033b373a8c00462c0e4a408222486e18dc0c7ca8eca81440c231919a2364340681e705a6678027e805e7e34101c2621a0207460b280f0404201d102834070136071710063a32251d0810202c0f0d1930331f022e00091e452d31000b065c804e346a1e7eacdc50a4e4f8fd00f48490d8ecf4282118b48c90e890b8d4307c8118341510243028e850848c2080221039b878c0d910420042b450e110242013a2416153d16280a0c2256348636007842685e546a2a0478e820e015e93a21c2116078f1e080c0f820c3c14763c8c506c8604827a6c381c444c54002a1e1e745a5e707828643908e8501c98b468c504305834817089fc3460f23340c280b2b426a020c60720c7c64724c341620040066750074d090a8241894b094910450f0a4683cb89958d1d1a9b12970b07008715898ea2911b92179799011b9f208b95a0a2939384a211200c8f119d9619988f38463901082a1327242919103b1b240f42072a0d17331b281206800416740a16c4b048211508f8b06104e809f0280a1959ca01012229e0399079c38452d376e5a1111152161f0585131e1489849c8e8d9f8f9185021b9c99071704120e971f1992009c8b849f0b14911f1d9594960c15a29e8e9b0299231d1a1695980b204036113f04412c5088767678b5110464dcacc0590201b089f82209628443b3b3c5a8882326e56602c8100d844fc1104b14221d9d9e2d44411937
+
+private def digits_71_23 : ℕ := 0x5c02800057a000bc2bb7e1582b7a8981a36806a6780d4932a75d463ab9e1a40692156e68f8a7a5419b6669a9f80b188844180248422083222a0053cea21b068e113681d841461033e4c8583e22c180976dcd3f44510a88a5c1004802280680151d0080800727098400c918822507915d011176aaa201862dd93503951e4250930408dc04111002532dd19858d0c2114a1e9480d8d347ca07a8887dd2156dd21975047806810bc60afc98a18616053089102030ce2a44e600d44a1239740000019008000cae2806f1802f52f909400952808200b147a9c01d12509000e560c58a94036086debd4509997240a2154c41905570db373ac980b5a7d5b736e5ab618f832a530173e4a5d4015e805bc5209c3132b18221cc0da41868b80442ca123ab9aba01144425840c2c6691e1c38608975a01d006871f003d040142e019c22a2c02a00a002f711401d64a4035563480c00419087c793a72c557c21a787a67875b3d44a10100e2429f6c7a2af1c381ae706cbb5286cfc1343628a80a5a2f30080b28cecba03a047b9128c90f720402401157890079b8040680227aa97003601d1e680069c640179054fc70002ed2122d149a9524d83f26803133c9de4442f51b440bcb0e266152c18556272c654c336d463e4454a0146b05807518eae786901a4855b9a3e29e95066d99a6a08001010c3b200ec800804000556ba0007a00019180130b28005140a7e0007460eae7869cb226062414a297b4746c0c2444424542e530788ad901546083c0cd03bd1d0962528d17ba6875d36467c48642d48a83c79b85326a0956c9cba22044b891094f8968a1319306228f32a940c489578500edf800a0182b7a880300068da0003533c000d4932a7402e40d0e2450d9029683e1b62818e0b1010bad7861cc04e81ea20a597c4620924500d151d4041c9c26110a8005deb110753280e9204665096821825fa36015fb7861c94272400c602015332a1c10372c5f0c2a213175af420a6470f8734d47294cac7251e29c3e343d98706046324accc878cce010427a03e82315823cec7075e5972c2a6619b6a31f222a500a3582c010640043e00780274e58a805e0210d3c007a67800eb67a89400769cd462ca1bc1648da3f19114971014209090e30672ec88148898190610101867152273006a25091c9750057a0751801d5c01e003480d240054037347c00a7a5400336ccd35000924500d151d4041c9c2611f073440c1b2c94ab344e48947ef0d8638860293018bbb87016468115d0019008065715bc65ea5f2128952c12c51ea73a24a120e560c58a94b8050000af40016ba6871f1e8250bb384545aa50bdc453ac94b5563480c02052455e24f37406913d54b8dba3cd069c64bc82a7e3a1803601a8c7c01115005008046b058000080c30ec9d9080402ab5d01e80323130b2828a053f010100e2429f6c7a2af1c381af0aedf8560adea26068da01a99e03524ca9d04012008a01a0054740202001c9c26100012ea00af40419087c793a72c557c21a787a67875b3d44a0100020219c5401139010068044a123900ea31d5cf0d203490ab7347c53d2a0cdb334d5e8e84b129468bdd343ae9b233e243216a4541750057a0020219b6a31f222a500a3582c001049228068a8ea020e4e13085c02800057a000080c338a9139803512848e50100e2429f6c7a2af1c381810200ba802bd0010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_23 : @CertifiedMatrix case_71_23 prime71 :=
+  @checkedMatrix case_71_23 prime71 grid_71_23 digits_71_23 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_24 : Grid := expandGrid 0x267022864068620c0032406c362a42766252187a842e14804e26003c661a6a4a3438bd049cb918720180c83830d0001810705992c3a071a6c58663c168a422648083c04147c81b841f062308a19c9b191a864229203814380c643220883e767a241620128474745ce41044ac50c078d19a29b98001d12981a9386880e0892231b08a107040b0b1a02a0a0820a071022821520a190810d9e2011a2059398990413151202462b210b3b18061930452833101321031a2e0d264e14465a22302c182c56581c74181820f0388cb110e1a8a2106b421338c1e120c7e1e1e7a6e502c1004084d9081f901d003e08340e2c3a0e261d093325432f0b3a340f20351911332239160e25292d163c0f373610030c4023586e6e601e040e73181404b4c8706c390504c0208c84f89c74b40470d10028dc146051183c8c88ec88a408dc2858205c489a18a919591c545400f460e4642271221413c03400231182a1d602e0a306a00307c787432884a72a89cd0f495c8103841d9f84b217441e161c7e567c4456527818607a7a7c66361448725646084e824228705b18b008dc9c70e4bcb81858dc68489510d16218e35263a2d15141b343f1768161e446052784c0e2004560642427a61086c1c0074309c6494e074f91828a0d84419ea011918f048721a1981787228c028b099609179f07951f1f0919958820230e1380819583a19190960802193c1e1239163c00041c400710303a32262c14162c2232242f00626c768a6e8206c0a834f0745448c40040a5897061921928407029d0b880d86021bb31a103c662a5488f4e838b1884968b08978414141d0102920f9e93220b04929c158c8fa18214841c8e1094860e141d0c879713109013960e22958c12098b0e189c819d8b070c102c363e68485e4a3c9868e8090cc4e40cec5838608161b1f34242f251e4c34740486627206762c1c3040b0d8f9a1217928f261a3a0243
+
+private def digits_71_24 : ℕ := 0x10401500053c300e4c027a71a248a41e875c79bc40cf5f840a6c63162f0743089149e3a15ea21e5ce89600c30900e97440e8038f4e3c68b4e8a329791192110459ad54620aa5709cc30c40b0986b40c0228cf9144c4ba74e5d4004601d347201aaa0011e8002ae090006439f182d50f2c045bd0848c18260904446e9b40762869922762151099a2260bdd1f8ad57a03ab95ae7a585230cd5fb688212930a417b11264c0064e988b424dec35a9878b04dcc1024a9e8f64b22ad14dc51306005805a59d8008d8c8060b80215a9ddbb00c1b8014009b134c402726c068030480b184140115470ab1249c8c6190063374503b28a54b1656784827e74a2e52e11b234f41c620107832104a814f0df14689c8036c7a081268d0180efdc844f115c00600caa4a696187abc88946209aa30c8e067c01a00061548034f800a0c0193a10f00360054043720800022f00457249bbd00e980c8cace0f2e4c60a8a0d7103c2d6a246ae08b04d5e1a3ad880e22f8a2c7cbd4c232b84985ef1d2442fcfb03c341833c58d04085140116892090e9c02300e90400109d00082403730844005c01d012401341300124276a5e004c38c9e7c2cc0c44f8aa904357405c89da98461e3a430518284762a86eb9f3c0404e37041124422ec5313a09dba18c58bc1d0c2245278e857a887973a258030c4001200a920d0034c808a1402a7ef1f80700082c34006250c0122e44fdf8018e18b51d0d9053c58625308a209331853c1318d408310abb6e89fae0cc84457cc860b469d4b02888ec554f4db1561ce952604a1b0b15cac6c21cc46e4c1b2242481d78b038d311131802d5e2d769ccc05addc980009e803801a248a4003d001d71e00de20600f5f840a6c02e1ec16bb2ec1932183950665113b80274b2f32585454ced08a26e17be84a11ba68e5aaa08f40ab8242140365869452a92458aa950964198866ab8da5822229d5442018224db980200b442c5a10c4ec9d3f4208e3c1c98d445c41e016ce5b3840d561d8c4542a4855a902649aa5607d7025e75a4262a62b448cdc946cfda871d08f1b46f9b820892211762989d04edd3a600064600ac01c1e5c980180054506017103c005ad448d5802630996805d4ae22c10021ce10863f04ebe7f004b96c298b5046463b4e2081254f47b2591568a6e289c12a053c318c403178007008611229007801d0af40221e5c01d12c018600a11ba68e5aaa08f40ab8241e3b2f1480d02d14b06c8dc34563a22e58b90004c2db1e0e30ac3449c18b5a59d846c6582e42b53bb76c1b8a26c4d314e4d80d30480b184160802a000a78601f34061549a7c283327421e362b0dc820045e457249bbd029d1ba410213a0825b98422173a0249341309213b52f1b80040022488008bb00298803a09dba004092a48346998a1553f78fdc1058686250c917227efe08b04d5e1a3ad880e22f8a393009e9c68922907a1d71e6f1033d7e1029b500118074d1c806aa80047a000ab824000182540a786e980c8cace0f2e4c60a8a0d7103c2d6a246ac800240153d1e0192c011568014dc51300318b1783a18448a4f1d0af510f2e744b006185a34ea581444762aa7a6d8ab0e74a930250dc12a053c30201b820892211762989d04edd01508dd3472d55047a055c1210401500053c3004092a7a3d92c8ab4537144e08b04d5e1a3ad880e22f8a010202095029e1810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_24 : @CertifiedMatrix case_71_24 prime71 :=
+  @checkedMatrix case_71_24 prime71 grid_71_24 digits_71_24 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_25 : Grid := expandGrid 0x5a1e4c18404436362c3a3084324868742a88204e382a6a3c3a86685a622c32850100185c1488a41140fa081151d0ba11d910a994444393420244c024810764e2c7e70acf4bc2920623058c881e8a95109ca91611130c39231a605c3486105a6a54821a0c94dd180874cd009060bdaa1169b8b18111697188f951a1d12a12300931d8f871b8c192083130b901d0f839412a0890d1a9621840380211e15971436120b0a24360e39012e432610454525250c1032210a0b2f177e2e7a0c180c72762860401318a8bd085458c0e80921fa08984034024365a64842e6e38046a5c8a8c1c98d8994949422222a39310b45141740242c42111d3424081832350e081d35422c2b1b0018234439273f2a29061f37083c4e5c10240a323280cc3848c0e0383864c858f4d87480903c2ce898c400389854dc5918b0e118f0e8cc70e0a4280cec09a9d028d191e0a0d2a2f0d3f150020090e0e0417112229171525744a3e680618766a26222e826e2814f8d04064b199280028b053d163c292a1e36201e5a724c108404646e42147e7672261a043862628a6c3a18a10d10c424c4a80898744854f094bc65417991205151e452531450b00465e62848c86063c8a781268081c3c705f09089cecb8482cd4d43420bc38b0d0d0cc71a80080c08121280232004a1189d9004069715078e8b82811d190f17a2220a8e049211999120a10e83171c10008f132821242a2e163f202e2a0d273d1e38311521142b2a2c3f0c3a4e3236201e78e01c443c9ca10024a438f1c91a002039c1d158e94a29a07a11f0329122316304050cd01aa11891a1000e848b138584a2969d0e8ba000229f009f868b0100109c9c82070ba1951e05841e1981020b1101881300959692178a86908711832f21243829438202463a2a7e709cf8fcac84388c19790921c14a1c101231d153f384e7c7e56421c460cbc8490e0a50e080918e8a9f9c273e3f2b
+
+private def digits_71_25 : ℕ := 0x440100004004009178c7ef9e136e989c3884872d7ab0eb424a15824cb53b074e1aaa1cc8744163c6192ae970380d002d208cfb812cd4385911e045ad9b96829823d5f120af5c55bc68c00fb0621c0c24a74c113e41d2e8094580360201e42001b6010e2801a0d19b010220b4e013c1344e2bd6af008d70398133100ba27cc92ba0ca099f22d18128a99d8a1a608401e6460310a00b31ef049f4808b276f11e12562e3335ca510e131a2a5325db13830d71810a11467e890a10e4c91a760228014651006cb570042a40398ad839d0115680460082b7c4803f88a4b800c4d489607000a766df07809d525447db3d6e251913ce84c0269d72478a064372c1c88386d7a26e8d7464644801001123c18322bc6464e2352549400cb918c5cc150d123092e2a78342486629a23088997ad8fa82201a8068b2100309c0326c01d398c1802900400324e6803e06ac033462821d00518367689cac3621b070cddf983e7c88482912a44d1544234a94c3765dfad86886a50ce513f06960267014bb0181d3c53e104c38addf8d06413c54a2801b010119400d060086b002d80cd0808c0180c880228c4600a9970ccc801af0e2c151423c14e0c3f2624eaf1cd619756e9f9d782df4060f03c4167888e3c405218ad49a27e0d925504c68c560932d4ec1d386aa87321d1058f1864aba5c6000800a0c290090f8042c000e78a8e0066021426600205520221f4c82200568933a4ec032c12d19b329114ab24e10216eb09bb3b0da3040b16871aa99a982d4c1b06260455a28eb95eca0c65c7cb0106b10bf0a28b9e7e854134ce580e2251a1882481bb3a18d8d102cd862cc1518183122f0031f807c01e136e98013010e21200396bd00b0eb424a00352f045087225a9a810140b704060e5e7cfa16cadba142f5e8726b8f81422cdc03c841b68714683466d32c1c594007291ea76e0621c6240895010dfac328cf90788c9403015fad020188d2a3c91c3000cb074ee10610d448b12754b880edb2c1ac92a94c90a387b116255e202992611d2602ece187cf509104be02f54a4d1686ec38f2a9d0c56a4d13f06c92a826346146001b3b0088039586c4006c003866e01f983e00f91090520004e4b9200e509a702c9120e0a2b44d0cf8710c53457a80db334005ba30f8c08508a33f44850872648d11200400456080265a0138060e9c3500a800e6438044163c00c3255d2e002cdc03c841b68714683466cb3f86e898c8cfdda479147bc229da2756882a41cd15bd329509964b5dc514651365ab90a97315b073b156a320adf127f114970c4d4896070880200008008008b568b21184ec9b3a731832920c939a7c0d5b3462821d0228dc04651a0c86b16c06686330191228c4654cb866650808a01a934401f8300c9280504c68c006042830a521f42c073c54719c284cc2055310fa641112a44d1544234a94c3765dfa45e31fbe784dba6270e2121cb5eac3ad09281600d80807908006d80438a00683466c001224008008518367689cac3621b070cddf983e7c8848290c0010014228c01fa200850800e4c91a00ac1265a9d83a70d550e643a20b1e30c9574b8d8313022ad1475caf650632e3e580835885f91200400402010c56a4d13f06c92a82634601166e01e420db438a341a33644010000400400604284519fa2428439324692a44d1544234a94c3765df81020089002002010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_25 : @CertifiedMatrix case_71_25 prime71 :=
+  @checkedMatrix case_71_25 prime71 grid_71_25 digits_71_25 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_26 : Grid := expandGrid 0x70004c60481a62621c3e6a02808c144e060c0c843e523e02125e0c2a121864740c781cf0484875a0c0185100b9c8d008b9316b029043140543e1e1e12140e528248662c505431a0493098b9d0b21178121c1413e283a053c4a34827042480c782e1676563c70e07904ecbc946465a1e05120e9b8e8523060e138684021d8e961199218e8b998d969a931da09ba0860013839c029f230e889d0006110d99262c2e2639370300042a1802382837262807240d0f282b381119028c2c863e302c08482a080008e50c5cbc4cecf8f9692088a181d1735062c7a62644c3e6c30284c7866b8500159d13bd29181110121e0c0b14120139152f0109002b2440041f0c10251c362337040a420f3f272f05193031205c641e7a0c4c0a5ef4984830304c1c9030b4d00c585c608cd45070cc04dc7478d0a41118107cc4942ca879045d10849c29c832082038f431d142d2227062f1937322d2d080e4407193a36040a02401c40320c343e788c2c09100889011090693a1920d16b52140082536884e08487a707c442c4c40403888408852440006240c4e841622b03090b4fcd49054eca42c2044dc2ceda920480803121092f11332032128a801004102600362c0e4c6e666438187050b08518ccf4a90ccce0b514f88c48c90d68f1b822021221c1d9e8b8c8a170409150e129e1494858e0c2021968aa193848e119f02a29222800d89190890432f001d023824001201062b1c4645421d3c3d30303715223e2c083c1a1e1642e058e4701844e4cd0cf01d2a19b9c100c97221aa121221101a208bf02333e16163ce084f8780159a90980c0788139a9a9e8b8e9996901085069f8e920d8d8d0f18a00887919f111b12962106a00b02891f21031387a2a1961386000d22890a2d250624181c1a703a7206ac48c904ec006914485169283120c0e0d381d3903562464827600348a2428b4941890607069c0e9c81ab1232413b
+
+private def digits_71_26 : ℕ := 0x2c0430005ba5008d8016ad06b142c16991ef4a900add44456ec7a8523e02464e60a81c2c5898ce0a8076d4bbd7c507997429e8a7e40a36842e137825210d38a62a07a95c165a25e340e85d185cd9a458a057291a8c9948499f0028017890c00623010550044d9b95007e03608cd22236d1a150e3db977a81cc15835eb6689523626c020876462af064092b764140c466473450e990d16a18a3722053576e133c768542e267128a569c98e36e56c5470a21246763153910cbd3f18e0868018805e8920058562006828004847022000dcd002a006a302e8001305cc0030d20aa666401b3c45dc310f04836aa85206acde007ec1a3458f8b1e6818924327979d2025a36248de97782e1816e94016007e20058051b3323e31c52dcb8c4cb4e8f8af150882092c53819f083c2189d5e6d1254c021000c74c0020c802560002800800014010c0247a8c00885000256a69f35006a313410d13b04b91141ecd6457a85244546cf895d1470b1cbc28a4019eab562cf117cb5e240a917b982f4d9704616926a4c2418675fa20e5c1c286f401400bdc9c00e970082dc04053081006001695120158208017c210e9780400839d54512201c1c9b53814b808409c33000d7975e44a08082d30618e0420746c6307c1cc8b7e9d2bc60f82ae1ea148f809193982a070b16263382a01db52e480230075a9f00f9980325402f0669c004e01e352c002071601d14508d5001e2548e80900be783e2b50a25a217cac4bf6425c2b34cc81a0a7200920680bf4d0820408fcd374c710187a44aad5a0610f2ced9305a486263a48e090414794311429676f4b9848062150afe34488d0bac32fd1b00005a8068006b142c002d00647bd005480500dd44456ec0383ad5c2d04f522a7c80e92441869e18a942e64c63192051c1f00dca3818f8a2f121862382a91366e549b5027933d08ad13c7a980132a1623606f9fa4285d6ae36b51893b043980200ea82c04a298a2d09e2a0ca910ab0ea412c16a634bdb067c7e32c5b1054272b94322e8d3380a51bae16a5a35363ccb355048bd5e88d2b143830d36e183e0e645bf4e95e307c1571a8c009a0010c02276097004400a0f66016457a010a488a8d804eccb320209c104e95e23150d0006d0153b44f93807c3580c5f00eab4ac09233b18a9c8865e9f8c7040b8605ba51ea00291e0200048c9cc100a000e162c0098ce001500eda9700f8a2f121862382a91366e552985accca57a245066e7a2181d015a12658dbc86d58ac5c45ba41e01a315e8922c2b11a0a0908e0440dcd151a8c0ba0260b9830d20aa666458086000b74a013420c74c10649580500100148691ea3110a0256a69f3502f4a2f7271d2e82de029840982d2a2558208be10874bd8007c003991601fa70095e0060f82ae004919d6a7df33325578334e13bc6a5820716e8a2846a8f895d1470b1cbc28a4019ea36005ab41ac50b05a647bd2a402b751115bb7c00a005e24300188c04154011366e54001170c0b74a6a313410d13b04b91141ecd6457a85244546c9004600ec62a00e440065e803f18e08003d4291f01232730540e162c4c6705403b6a5c2047e69ba63880c3d22556ad030879676c980b8605ba5020183e0e645bf4e95e307c157017c517890c311c15489b372a2c0430005ba5004919d8c54e4432f4fc63820f895d1470b1cbc28a4019e8102005c302dd2810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_26 : @CertifiedMatrix case_71_26 prime71 :=
+  @checkedMatrix case_71_26 prime71 grid_71_26 digits_71_26 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_27 : Grid := expandGrid 0x426c1e300634388c167e74126c328040326c360e64882e343452167428462634d4646c70b098443028c9a8b9ba207130b222012350c0a0d0c5e4632180a121c20644910c89c48081a09c88a01f911b1a0290123440030501387a641c1a1e165c725c144d042cbc086cd8f4006435399891c858c859f9299818e95a282a29d90888a1d961f94228c9a068a0193130a099b858f1f951d03041f20220f0112c518061c3a3c171b374235300745410910171a2f141e29173e164a5c06065c883a346c323c0c40b838ec7c9898b4318071a21921e4604260a5a2806403a640a5220507afc9c082031c8c33130c2f2e0e301e403c33432a02420c1c031f3840150b3d21270d081315241345292a36033c1044005c383c7e6c162668f484f0d8a43c0cbd11147c68b0d4190d04703405147060b830883518ecf0d060a10ce4f87468bccd90e228710069c91290b000c3f292d092c13421a1b11282e3f2922426a4e8442603472225c085a4e5230b4d5048101f8d97229b90352e3310038c8a5e7c52565c703e50882c7e6a341e6e12482886425c6452408a1834e104d4e47cf118c4b85c5cace8794061a0333050c2e0c2403363e3f32584c6050684c8a3e84527c8c640e1afd005488f45cb918ac68b02468b0a0947501b9b129d051f96a11b8f8206a20b981b1a0791851a0606230086111b0d01881ba1a20c168a14851796168f1e908500243018101b220129141c063736310c034229371c2a361202525a5c84400a84b8b88c0c083050e104ae29718a0049d87a0200d17878f84931daf31463b76046f001d28b80091a050e88a3060c0f8f9a210e1b8999011d9616829f9b15a306a2831d928796950b8e9a808c109f23150b92219e8e930d08230599160904c13b2d0d3228862662141662fd14f01494c8b0482609d968699144313310a0b317e8a780a4a6458241304ecb434c8a218998850598bf453c0525
+
+private def digits_71_27 : ℕ := 0x7003a0004f9300d87c10c4821902b9488269162d864959a6af9d4242143b12ce91b01b0db2a484df3380a54997efd5351ee0c156a653c114662336c24646609554550e8fb27aa55261c11dc032b9e8f6870f14885863e3275a8014008ac6a0120300b4100841c21d00d5e3f6cf1a826d050003408429541232e0091b0626f82aa00adc1746d8a9a26256196f085c452bc4b93c10c041d043c516a86b30429c9a7c8d3061a8a28588697927a5192914304b7728589d705843b06b870a40007807519480311630050740378c146ac0104e80460179b08e00253ce578088d4986647c0148cd57ba183518804f8c28790e08504c0bba6245a4286e589783099a702dd2194cb8f2b4671d013e4d7147501eb8044da11427ccac340a2b5440480314b459b82918a554694350c481055e5a2a6240228032a560002f403e7c006bf786000500e8028826801a6cac0016b0e09100d82c1870820d300dd3f384163148e60bc263110c7e1dca278d81a62ece0402281186180920b6ae0885268d61d40d969e443d1ad610534282dc1346cd000a004413a00462005a7c037485498046011c26000a997c00dc57a600004a6ddab5220d887645c125844c06024e19e608c0b11030c0f424633200b0c184b0e02d70699a3362df005604d9f75090850ec4b3a46c06c36ca92137cce02952dc0390084105001840010e803c509208040017c35001d986c00719647118074b50ae0ec481e5ce5d9a06a8a43663090b7ced30584ba3322256236423c789188991440d59c118c014450485157a5941452dc638162a13b0d017078ab620420f11057ad421c12991405910a38331608900f1b0f0104300240021902b802900209a400b16c3004959a6af80313ae0c0b50d802c164d0946e559358a9871130082082f01c03881940860d451158d52035a0a107087411e16bc6997208e2e1e39e2b5069aac0cedd1a06046124839a0774b47110201b9b56d5e1a5cac30834350b65c4808c5ce1080449c0b76cd82182ce04933a90bab52e569a3e546bf54e1f236e044204a8a2186cb1b394d0611754256b834cd19b16f802b026cfb60a020c301080041a601807401f9c20016314801cc1784c600130598f40a163a4a31e1008e02401cd93460cc59824468d311c7d59e1c71bb942c4eb82c21d835c3851c7404f9375080210a003806259d2300c000d86d802a484c03e67014a900d451158d52035a0a1070875db4390dcab6ad9dc284f552d161c828385063220fcb8a4e9c0a504a500f75194988b1941d6f1828d5904ea35e6c2384a79caf88d4986647ce00740009f260094532a56017af9f0d7ef0c0574a209a34d95816b0e09102d051104e88c45a7dba42a4d1a384c0a997c6e2bd30016807000d334600d8b00f80005604d9f00ddca1041430810e9e28490502f86a1d986c38cb2388d10c7e1dca278d81a62ece0361f0431208640ae52209a458b61925669abe6a0050022b1a80480c02d0402107087400138e809f26d82c1870820d300dd3f384163148e60bc2631b8072010b13a01c160021d8006b870a00ea1210a1d896748d80d86d952426f99c052a4a206ace08c600a2282428abd2ca0a296e31c1c7404f9302016b834cd19b16f802b026cf816a288ac6a901ad05083843a7003a0004f9300ddca16275c1610ec1ae1c2910c7e1dca278d81a62ece0010200e3a027c9810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_27 : @CertifiedMatrix case_71_27 prime71 :=
+  @checkedMatrix case_71_27 prime71 grid_71_27 digits_71_27 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_28 : Grid := expandGrid 0x5c8012184486843c302a021888220e7a666202401e2a820a2028484e047c7a4694f02c510474a828b85120814211e9c8c1390051b41270400687e7e58022a1a1a0c4e0438e9e999901121f9e222095030d88313f1d3d3e388252508a4046522074567258d0f4b8d488546c60005049e1a950b0b221e891e21031197960c0187851a098e12079c988c8011200d041800119e1214029a209e059a15089720b92e222f1c27253f1c36312b24271d332f2e140214031025061e3e50684644581a742a145e60d480fc407468c8986578d1f8ba042010b407e043a34724c52581418365518b961b8083bb151835240c44352e3a051c171e13172c0633011e2c18444413020c0b0734112e281f1f2a383b46080a0c2c482e567e181a74a0f8780828bcc83c8c144885002508b844e004dc6864d474c45d18a0e0e45c4c30806cc9001cbc5829b1a8d97168a1314352e1a383e3f250306250a0303313e060818224e1a785e440e344c22245e5aac1cc8f019096098a1e96949e4123144186025422702e72286842123e7e6a7c442e844c561220363036544ab41440c8e500a808404c8118b4f8401179c0e1789291d3b273b011f114502268c804872448242086a807a505c80445418fce0781c282898f8244480b8285c1171919890aa2828b849a9121a1a1231a209b0586988580190d050a81168c1f1e1b8b869b9e211c1e9e109320931a201b0f171816373b121d20402c132e3e41232e4222013033544c521654045060a048d848984d14f4b8c488e95910c9c88a10b901997059b0507123a041b5c3e629c2589fa106210a980e861a888d18009c148b868e19128f88828d938a9704989ca1118c1d971c09228b8e9f1da2951c898914980d03210b97829b990a160f07221d1238144a122832a00455185414dcc850b0783910e891c0a2509141950022a8c2a0a6e6428583c1c887448e0512848a0ca801154615
+
+private def digits_71_28 : ℕ := 0x9c0160005aad00a000280e8ea0591068f3c75e2666c9fbf22dd6af28f2306747e0991514e2013094121aa612a5a209811cb450372bc2165a50faa68250173a94e8070b14250c580124cede873e1c2b65a79b9e32bc641447db007e00d2d2e01f9800b1c80627d9a300909a30e79f39190d0042e1a2bb88f16b11f0990337184ae2a605351d0d8975495cb440ac0463e9560e2e1d3a5271a10c16c40a58314f990a0889146b562a4a6ca1e4e643c46091b305ac4daa88e80bf8c982af32021003e151005ce888076f401c76696b80075c807e001144c1c01f7ea4180583943442f802b0e6c694026ccba52798018899b9a7098db9781de847a2c81536c2005804533c7ab19ba269cb016ab47966c3c78288956ad727e1bf887612560d8a2a74e88320910aa50c20d451f091c13ca479e2e00d002d0820062b00462c0070d406002300580183ec8042570001068ee0c40071b2c7a6e3283cd5221149d5150c09e3c50b4e2c8d01d2d52a9c1d4eb5f2f300c13d4b0d4911858d443cc9ca53eb57858ab822c5c7c4b103047a01ad403f0068c9300f8d8058b40462405a80400189636014812801aa802f4e800e785be04d5608588500e4aba1b40cadd1a0669a28286613986b86be3a3cbbd6e6e1bd605da3846b233e30415325abca3c8c19d1f826454538804c250486a984c002d00c409d004490003040056c1e00062004b376010097200f3a8cb52005aa0a308c19f828251d1b4e800af3d0600058e83bf468452e27045900a14b0518197840ee4f9d1475d9a7055d1b0ca9d243ed15bf5079ab73afc29f2c4de0f3e4c745168d6158c620bf126453b1e8030b040d400000a0007400ea0591000d003cf1d00f133300c9fbf22dc01a54a97a386e8b1c4ead89d603cf858a592ae330cb815abe14670e511270d9f9a5a5df9858e589f668ce1e2c117b7405c28b79045a538bd8b822548c48251385549231a6640f98020018a6ed0b0e4221aae7e51e1d60e92218269d9b290463f088dec404e8c1a36f1e0456b4b1c3615b460c6d4ba86c8099584828e5428f233a3848d7255eb02ed1c235919f1820a991c6c0163d006c0465079a80480108a4e015150c0013c78a168074d88325f0d8324cc55ae6a01d122c44b2e76e53b171057c51484622531182d626d5447405fc64c157a72c05aad5abc01478023000ce8fc1006400a8a70020130802824354c200d9f9a5a5df9858e589f668d42a5cec69252bd23d60e0b04531861c580c308562c0a85ab1c2e40c8cc23e1512e7445dbd38ecd2d7075cbf04513073efd483583943442f93802c000b55a00b9a2d082315918b0e1a80c232c60fb284ae01068ee0c402d5f9a324df1b58b631202d50312c6d48128d54017a75e806000bb470011ac0119f00304153200c16b1027489203042b60f0188966ed0097279d465a90e2c8d01d2d52a9c1d4eb5f28000a03a3a816441a3cf1d78999b27efc8b76c01f8034b4b807e6002c720189f668c0014e580b55a71b2c7a6e3283cd5221149d5150c09e3c50b58005a0189b540223a0005f808c982af00b5794791833a3f04c8a8a7100984a090d5308207727ce8a3aecd382ae8d8654e921f68adfa72c05aad0201eb02ed1c235919f1820a99016cfcd2d2efcc2c72c4fb3469c0160005aad00c16b136aa23a02fe3260abce2c8d01d2d52a9c1d4eb5f01020139602d56810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_28 : @CertifiedMatrix case_71_28 prime71 :=
+  @checkedMatrix case_71_28 prime71 grid_71_28 digits_71_28 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_29 : Grid := expandGrid 0x7886327420085c28701c560c40343e361e204c08385c2c24785402105c7c5a7c6c7870e50ccd08717969c94a31fa19588170a2b0c0b312c4022600216105c140c1a363100eca1f101599831f1e8fa29c20133a211b020b128c706e5270140a06362e404b08485808c83c2c70d40da88801d059021a212078d8f9b19910617192183859f999695119b8da193210906070895959a0b8a84160f1e0789929dbc33451108251436252c3c1f16091f092d180315093b123502022e565812886c1c12342e142090e47c28800cf890296a01a8ca09b3c158c30662e2c8440108c5a107474a1081899e03301f1d370b0624241f1a00033f373a360b43461d0f33371e323f0334001b440b36283f4145122638110a0a5a081602003234ecec0420d0c4290848b45c7060007c306c5c70bc011010c44105011879081c482110a07c3d18803e1881c19100b92a619154221350d1b0932023a04233c2231453d1d4e303e644e2a70820606145e681a3cf108d0d8391209b221d0ba521102536088232267c64243a108c460c442c76420e226e32040c0e5c2070622418ac7c4d090814f8f0dcdcbc4030949809e1c883426203a270b1b261340186c38181c7e0a8a3c6e0e38028c0704d0f818689cbc28f0b51504d49c34e06459f150a1c851806218b809609108a0f1489050f1a8800180e1f9e051d898ba00d8b0c1b05879398879910a18a211f4205361a431e24212b06051a022001053523212208100d0e303e440828147cc094c0dc50cce058d898602140a0c0d0e1622a0059f1d94138b003d292c3c143e6c98f070c9f0a809f98011c1d1c841998800a1b09069a8f839e1c0180110a9a961fa2990619089117869e9387071f8f9503a01684811e018f00958c0f0f93331e0d38155e2838024654151899045cac60787c9998f069c0aaf141c01232a0a8c4c822e56303c3e4ccc7834e05578a0e0091950546264117
+
+private def digits_71_29 : ℕ := 0x10c014000540a00e12405a3da360260c1d8c814333afc69315061ae48b9a2f16181b20e1143a18f1f2900808104a8a23726281842689d028ae9f31851831a884c0104d0539406161b626e213110dca8d3c3c0032435b815415b0028011362400c2600c20004896007011003634d423900a472200410ba5d15a01560c7023480eb3723810650e002e42095bb36d42846050e98641d82a88708923e19dba4e40c1d4a308a31ec121b3a4012a1cd8b972230b0f0e4c08536b8f8044c96c64c0078010000806661f804a0c0253eb1743007c8001200a98005c01724050806c10386071802e1430e0a7eca3438cb1a037cf4e9c62916413a4dd8b5a9489d16fc0bc4afc81b5ec02ab050ca0150289ba54c412b162520d6e261163e0d6b620e21a229040c104842917a4db302318da42030ba276012808ce598084b40206e00b17244c031005001b50bc01d8c3c00280bd7bd00e5bb78295d34360864422bdea50e1d6ac66cdb0b503ca3321149174e156c40cf0daa5af44b52a7113f3628536649412244e8bb086e80a472e8d448cd40140088e3c00b4d80603401614a1e808c020a72400b0734012007828e002b08c1b88dcb0b4890b21283c53c5435a9358fc991824cc0630249802ca1bad2a2cb3672000a10e7d01b1c2910086b922e68bc58606c838450e863c7ca4020203c007004de2501002003ea80210898d002400f3430010275c01fac3ab4c80870d20a68bc42a7cb1a8a5aea21c44094c6488910e6444a938cb0b010e7069b1e7d43d784d39f16511324c319a806613a950314c56f15b83069cbc28c648be7ee98c08c619880cf53b90838b3f42b60c31275c2401016801e01a360260018007632000a199d00fc693150400b7628e3b8a8193924009b94679b2b88d0044867071f42680227aa8db77ad8a226c48c266101225801d01802e0b4636a45907a39d43009c58e343cf858ce18c27a54f8039199a502005163e55ca806c86c0850c918723c943325c0b21a4dc93068120f4b049b088a9229441cf27282232840303943490f851d0d5c28a25ea62e90a430861b3900050873e80d8e14880396e01bc1009403a686c10018022115e01ea50e003ad58cd980070a2bc4714db782a44ae24905101031a1f747c1a9266168e4c0d6895e50787260429b5c7c02264b6343280540a86b80245c01a005e2c30300c800708a003a18f003e520101000d8a226c48c266101225801d987304191a2e9d9873c200175cd0e2982393464449ea21e61aa0487130f10000b330fd2834a7d62e867c8092a600172e480a16c10386071a18028000a81401da58ce59c25a81b962e489b1286d42f3b1878280bd7bd02d4a2238f169b6034b0a50f63414e48b07349003c1471b007200001420039f0080d801c29100003c39378960043ea90844c6891e68610275cfd61d5a65b0b503ca3321149174e156b8490168f68d8098307632050ccebf1a4c5416c00a0044d890030980308001225801c00186500a814e5bb78295d34360864422bdea50e1d6ac66cc7800e009810a00dae007c00044c96c6010d7245cd178b0c0d90708a1d0c78f94804041ebc269cf8b288992618cd403309d4a818a62c3280540a0201b3900050873e80d8e14880016c51136246133080912c00f0c014000540a003c3930214dae3e011325b19b0b503ca3321149174e15681020219402a05010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_29 : @CertifiedMatrix case_71_29 prime71 :=
+  @checkedMatrix case_71_29 prime71 grid_71_29 digits_71_29 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_31 : Grid := expandGrid 0x5e7a1800567e2c4272786e5c1020580a641e84040e383216686c2a183c76022c14c48488d0d1120231e009f2103989c9896228032303e330e48203e18460c066a5a4ee0187448511089fa121039c8d121a83432c0c3c0d0b082e527e70622c061a2c725400c47484183cb8f8c02cc0b0a8b0b88998c9b12160f8ba1121c0b0a09178715a21f9a068c0980131f050a1194841420068c850e08050c05800e382a09381d0f2c112d15151c091f1e3832371033042e1e0b031e281080147640820c0064167a2c70c41c0844c06c58b8da31c048a2c2e0482627264746c0288240680605cd06180401c3293d130d3e431308362c27020612370c1c1b42402c0c34071146402c2b0645370d24011a1f231a010d528c78760c004c5908f040506c14002cec284404d04814c4a85d0824cc94409c48e1151904390cac5cf428c8400d049060da18b959e993f3729301a383d1c26360f280f0923041c14350b5e0884647c50705c46141e1c522010c4700d0a1048316830f8011411c103b5472340e2a6c484c32700444801c66025c8a0c1a76807e60505c32ec10a4b0b440a040782430c45c345c8ca1da018b62e3c412d1c3a43030f346e8c7c50320a602e30140c0a327464a01508f01050ace0c8f510090400440ca514383941b188c928c9a808f0a0694a08d858c211120158287809d919c05861fa2210205920f86219b9708090011810529030d3b413c4044040d0e203337043a1d45142624223b48267e4a08660ac8987ccc0c5460bc9454b46021198a29e150f989a9598031880950518063b440c8a6c59c09968914010196921f970991888415850f83150207800f839922139c83039c961c010e9e9c8b1386a2a31795889c0b138a919494839a9d110c09b02e30112a15367c58684c6094a068fc54e888604d8171808950a9b3e2c3426304a50347e2a74443026c0b8c044a854d9f161a131825281a3f15
+
+private def digits_71_31 : ℕ := 0x7c03300045b200a9cba7479a181f14a9940f8f98111133a2ae4923470938208fc5b92cc564002205a06ca4a123ef20b05448b215af1a467ccd68382de09444b5b2d2c152297c80cc05a3601230e8a8b4add6be8915a851caa0801c0079b8a0022700d898000e5181003d7448cd52a3629de4354d511b1a9631e8a54f1b328863d0b01e0602fe2274e2013d60893c320b1ac686ae1438604e097a756b076e80344e19a3786c1d203c643444a91b885c2923158946ba1035831047140b68001804c1a28054fdc008cf802d3485f3200784805e0198f0414014510108040162aa70240343c9832e7a21a0c3aa4a8a6035d1b44c00b25acc2915aa4a090618e8e10f542924156270a7d98116c9c2c3c606965e50b82563d08f468448807086a43034a802f0c89544b8f9564d63334e703b61c0158052c1c0024e802270006b6504404200cc02c348000246200046c994a0000d941288cc357c001b57891d3e891113b208e08c2e7c53c2a68f87570e29b7285ec00914b2052547b2571813e02e170410006b65b14d80725d4b9650000e003d3b300cd0006ce0019508230060002b166009926a01f2f261c3003018ba064c8a8e8a8d41368998ac40c14c108d1ca14ced52e702592270f85860025bac2ea8abb2e811408109c3d248d1c24e0823f16e4b3159000881681b2928c402c0094f2100b5d8060d4043722590030005ac5a00a89020191f0c8e28024311854e09d017cd1b0b47005c544cdcc381192013ce8d350068f1d2c7c729165800d84b5c1e42bdb372c252277c24e0e227d581647de08410df3b04e551d6491fc478d87c6182c61e0ad134106087c18cc553900e9d003c01a181f14015006503e007cc08011133a2ae401c3af09bb563971788712b810ad73530887274c6c230127120264582be6b0470f37142276c4c03946060bf1a557350e697267abc48a330dab740d50c33ab46aa2d1408280608000201dc2400d639450483118441c17051c99221d520820d7934a6c8ac82ccb0b370a22b14b18977265317090568c0e198137c89699348443b0ec532d7ca96175455d97408a04084e1e836402094008c0186af80000601abc4801d3e880222276411807ed84b660add3f8a593034230046086912d56ea18a3259c145ae028438118ac4a35d081ac188238a059f66045b2248c02384013800411f8b00e401662b0040022000b40d9494010470f37142276c4c03946050c21c7da0c0ab84842e21516109ce005a3e091348d1808c8059c569da034c1a2aa7ee233e5a690be64784af663c10528a202140162aa7024f80660008b640072b52c1c127489c0d6ca08c266b0d20048c4046c994a0030070f4ecd9a06ce0ca8411980562cc9926af97930e196002e015157600ba0008a0008109c3d00c56253c856bb60d61b912c8c0b58b4a8902c8f86471608c2e7c53c2a68f87570e2aa72e9d1e68607c52a6503e3e604444ce8ab982007001e6e280089c036260003946040013ecc08b640d941288cc357c001b57891d3e891113b208d880580128d740040d00c1880047140b00491a3849c1047e2dc9662b2001102d03652506c25ae0f215ed9b9612913be12707113eac09f66045b202016175455d97408a04084e1e81823879b8a113b62601ca3027c03300045b200c56251ae840d60c411c502e08c2e7c53c2a68f87570e2810200fb3022d9010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_31 : @CertifiedMatrix case_71_31 prime71 :=
+  @checkedMatrix case_71_31 prime71 grid_71_31 digits_71_31 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_32 : Grid := expandGrid 0x1e86507422006c005232602a4e58622a243a805e504476846c342668125a66203864b0f8d070ba182801f998e1f8293a0978d421d260b20483860283a4a0048888678382498e03a01b111a1b1c861314228d0e35180a001e6804802c44203e4046262652e49cb910fc10205c242e088951b8a1e1f18a3152183999209090992a2898e181b9d97109d999315101400a3128c96a11694001294011c0ca09c0319400f1e183a24390e2821123e273b0b3f2a353d250f0730205a060e006a7e1a56467a188c5890f8b878eca0a06cf10158302913e051812701840185442488a56301a3c0dc8911113601242a432220372d27093c1936210f1d3222041925452c11191f1b0b353e221121183f2624304500383c3e7c3064023c0e51043c0cacc4c048cca06c90fcb4d0001044c4c000c83c5ca40cf91914b4948cf48c640ca0b4046580e15200a8f12982c37313a2945190739101b450738210340283d2c00522e0e3e564e10780486320d10e470781d68d8f9f969d891a242c181084400c7e088c5a7a7a12124a56141630265c1c62425e8a58708a425c00dcd07cec6d08c4389ce0ac38bc2030d1d1c2c430938301b1215430e404e3028765c3a5880046a28005e547640406910742d18e86c9890b90cec5054786111119989ba09d1f95968e8893961a189b94170d088585831f0893891d17052287200b8898900e1e229e121b8f093c2f1b17340e250e450f420b25213f2d3416233534312b195c38184a66600e90f0489c30cca4a90860c18041e2181a298a2821f910d011a9091a724092a38001805105019222998f2190871f85041d188c020784a00d1612830908181683010f04a0209901049216849d9c918e9910101b1083a20318808d2282198d882524071b071a6e5c7e0c20170050849c5410cc6c41292038d838d372e3f06100b8028424e2a0866362094901c6c1c69b971f830805c014212715
+
+private def digits_71_32 : ℕ := 0x1080410004018002201d4e0078f24c1a0186b1336062051a07046a970419338a754be20e44ac2a8ce221899c016491e3804e518a3eb02346459b284e90f363689a2e4a01ac28d00e995c05ea7106428850c90873a14141008548006002151801a2e00c09802a1843000c4ab38a0d2812625286707df2b3c5029080e8344885468738b5e0e3abc1c45e91ca0491802418a5fbd5c91eb07834b864b0983218c50334ab5217784458e887d30160806387a015174ed10357a9dc3e868dd237e0060024682803214c808c9403934e8ac2009c9807601a8e8c8c02d78b15007e29e0942fc02124588a66a5d6a2024d78128b8f271888a2c2668b291c0c28b745021c00bc22c24bd02e3d0a08100622a05c5208e1e94ebe303c73e743a0027e4d60406b172d468c9923a507143714f81528e0466a01d806e9c30082000153c001220e48008010401b18040356c1c02b62087b3002ca1f20d60ac044563304f232b2e357aa1e6c41d1e6993d2c992308a79c082e552816ac943658bc23a0e9982b110ce4415011b02640f150c3d93220a0003001233400f4d00607c0213c71c002e0163664001203601540321da80769dfa526356924029a9e063922066bc910087592a210cc2f84edd114a3c7ba622d02f6ae158c582ca8d5af23091aa5c1064ce29d52f883912b0aa33888626705c02700d07bd0068000701402c18be0800c011142a00440400093056b00801b19c2e64cca9518c4b2420b053386a4c110609985340a19708a9ac420d55b476cd00b867e2a7831448d4aad1118cd229b54d95a618f1c2c10e57b98aca138660d93c08f5e386641d1642d60894c340c32eac4400075380000078f24c003400061ac0099b03002051a070401b2cbda83642c04408b5a347ad103c644db0e54cc8387d0a2434684bab76a41842a31a2e604ca8610c1b80885192f61011436c315365ae87455476196262410e4ad13238828c180200fb05a0c90e4b0c84418e092870252241608c3d74190b28a28c03210209e3e5020c1a9c524045d08f8d058447829c4472883324c91e0c611570815097b570ac62c16546ad791848b2800f9000d404158088805801982780232b2e006af543cd802eec8a144c92be78105bf1e39d908c049ad3c962235ca1585528ccba6ac0ba76881abd4ee1f4346e91c282040181aa403820019006714ea900f8010722402c2a8c01c443133800a41842a31a2e604ca8610c1e072a6233f8ac1f891a0841762c98bd4aa01c51c5cd0e61121a04cc9f8c24682990a663257269d15849c9bb6a3a3235af162a7e29e0942fe10082000803001abb6e9c3410054f02441c908826c6016ad83ab62087b302a01848cd1e9a607d09e38e0bac6cc812036aa0190ed57806a01c2b180160b00546805af2309005d3b41ef4d00701560c5f043222854440404982b580441d1e6993d2c992308a79c0880753801e3c93068061ac4cd818814681c15200180085460068b80302600a8610c00018504080302ca1f20d60ac044563304f232b2e357aa1e6cb804e01a206a01ea700e1f00868dd2300354b820c99c53aa5f107225615467110c4ce05c33f153c18a246a556888c66914daa6cad342820401802017b570ac62c16546ad7918481520c21518d1730265430861080410004018005d3b440d5ea770fa1a3748c41d1e6993d2c992308a79c0102021410200c010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_32 : @CertifiedMatrix case_71_32 prime71 :=
+  @checkedMatrix case_71_32 prime71 grid_71_32 digits_71_32 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_33 : Grid := expandGrid 0x8c2c063c866c181e745674861012781a68328032183e88881a1a7c3e40241834fcd43c60dc541119a041784041d1b189199180c301d0919862e282e204816285e68282c98fc4a282109a0f9f84080501898a352e1026453052200a7078826e666c46846cf8e4644cbce118a4609dd168b0415908588a1988f8a8f0e030fa21f05a18183a1979b1e12a2870322992306859f0e09938a1e9c090c19181d1d8f271c3d2d182a2f0629361809423e0824084406421b090d24176604628a528636168c043a3ae48c0cf0510840008099a00909881311e461a80823236408c3602386e89105168116974307350c2c41120f3916112f08410432102d163e061f121d392e413c0f111a2f414502060a1c4121091482605e02220a261604c480583cc03454fd0484b484c0d8742ce8242490c8548c6cfcb118540478e86c34b0a070ec14f021a8a088d1719a5322345262e4207263b0726432907052b351d175274765a50580c5854460c302642d4fc54b40400d8a208187869a1f220a391a162a6a067e64728a40302a0e4c183a7602083a780c1c54203668ac6cb8f408f848101c04b8300078342408514813b223b1d19201725382c6a16724812486c300400662e8c40522c2090e859048034c848d8181c94542d10e0d1b9285949f079b219b8791910f0d18131e801212a1021b9c029ca1948e221d949387221e0b031ea11e84881f83c61d293d322b0f3b20191d00461b210746003403250724333c065a1a2a12682c1008b5108c54e8490058f540813969f9f1790920c14211a040c953a09133712081c3c81e8581871d1ca21e891ea299809c9b8aa0108385129599228e1b0297898b8002051f879198019598099220111481971a128e129b0896039e169f8caf251d010c25705012842e3cec350c1088f0b4fc657928e808612b8280942171e761a860844785a7e32bc9474043095c1404a10b8f3b0d430422
+
+private def digits_71_33 : ℕ := 0x6803200052900018d132e91f8b3c91e8084181a638dd4967cdc1a75a657c320180255008e2536098a94ca41c238d03ad1500c8b040552f7c0cac67e1e1065440fbe0a4158426c500d48e973c2eee0425ed129b2a94d397465300740228b7c00ac400d9900368453d00a0d1232a82a43ca59403245d83725d0af7ec8dc266f899d2ef51b060b149472cc1ad66a971882b1a412c9d7a81420aad610e03b6045c291105e908afd8c46e0c3215455b92522488626fda867e181856424ea762022807410a004e061806c5400628608bf00f9a007a0031f7874033887ca008632138266c0144441b8188012151488b020ec23364818f447a786ac12d4407269cc07182891778414ae3c699014a420c368a630852c072912859996a5592d548d51884e00285619018651479a52021ad3c3c9176a0070030cd280227803e520192f00d403600c803f24c800e76c80237235837011101a210422530b4e2712e514336d1ab774d4a10884d3294228e012d08e4100e5d9378757ad6e5a2802280b387e08796143ca36784099b4c792036a9403a0114b2d00b1e006c4c02452382008600a8770014986200daa38f840010e18a360362c06ca231088111a70225b441ef97b5422c4862a1c9ae88c89047a021878065f296a9df447ac9f07069d6995f0c80600954023894d8262a5329061801300fd6230119d00062403e30be1001e00a2c8600fb84a020066e3d30006796aa5f0c7b4109471e04950ba5b095b920450806f1a0a52e951bf620878f4ab5fa67c0933e58b15200ab1ac626d12124aa219b42a633a17145b7886100333196b35cf5a4438f121f7a148336e880a37a1c31a004cb804801f8b3c9003d0002106000d31c00dd4967cdc00e1a2d32736b4ab20eedfbf1cc569a202128724d5d035a504b21a698bd7099d4516f8ac46cc8da114f513f42a4f9e74352116e858377aeda9c0205f40061103b1ee80a3030cf09020101e6a916882a202b03115b2244f99350a58b847051b110840f175cc9da72f0c69b3c4c43440bc9440ae893a7c441b3285e08b14ade1602ed63542583c032f94b54efa23d64f83c44000d1001040044a61680380138972011433601a356ee9a807a64e1f666d0041470b3d190c8386cb04181af5d4572cc586626c3ad62e83137ed433f0c0c2b2127539a6405290069c02d3201780864030000940280470025360803152994830099d4516f8ac46cc8da114f53907084e2128913a420b5a3e3ebdd2021192bf83004181accd846ec58c57410a27030db150c50c117ef9a3d0c7de1d6710f948632138266cd0064000a52001a8e30cd2913cf94b25e01ab664fc9321ced92372358370295d452cb563c6c4d2291c121950ee1498626d51c7c203808000cbe5201aa700fa2007ac9f0700189bf588e33a0625f185f08794590cfb84b003371e98a10884d3294228e012d08e06344cba47e2cf247a021060698e375259f374c01d008a2df002b100366400da114f400134c80a5211101a210422530b4e2712e514336d1ab774d43002601fb50c01f86000c2806424ea7000d3ad32be1900c012a8047129b04c54a6520d33e0499f2c58a900558d63136890925510cd9a640529002003c032f94b54efa23d64f83814cea28b7c56236646d08a7a68032000529000189bf6a19f8606159093a9ca10884d3294228e012d08e010200d3202948010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_33 : @CertifiedMatrix case_71_33 prime71 :=
+  @checkedMatrix case_71_33 prime71 grid_71_33 digits_71_33 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_34 : Grid := expandGrid 0x54706e667c485a36328a105c523e3286024802561c460c224a5a1c3e446c1246100040e0244479b0101120f9482a2a2950a89ad1629213a1c7c0a7844341c581e245aa0305dd0d8f00878915188482a0910b260724443031280662086e0842345e400454c0d850001d11186c7875e2011211e1214a0160102970da187179a8b1b1b0f178b15068617930e830f9a1d000210860993a1809b8482139e9a97bb460417341f1a20391824454546023c4544071c324401252821360856542460645c8450804678700d1848a8704cc5a9c03160740361d4e727e381c5e70244c8c582422c89041c9a94171201060c1720403c2b3d3b111e1a42223f30053f01240b3c393a0f100d3c2d43060c42052004103117808a1c7e2c5c22185c4cc898c8482d04dc410c48f0cc5d0c44e90878511484c8cc78f118b800e8ac0098644068ace08d11b9c99209b844345341f0500150d440b0b450705343845012c2a580a206c4e6418781e5c3e008615043c5ca008a151e0712891739351d400d467c747a5a0a0886046e14202202887274788448463c54805e664afcb09c68c4409d002c5cd401000878dd222a20c842c1725180922201a22065646481a1222764a340e4844523800b800a4d108387c80808ce800c01470e028b5601990695000d8d2099968ba00f080c22160012169b9e829a231aa0930fa1878a179c00151400001b08909c922e24411731280b00111c331c44210820360011231d29340e055e88025c70600e28a4101424f4943cb490751a1131c158b99879894980ea191941ca61700254a325464e0595910a13190ea10e079121a22090228221208b0b09098f018d9598111a101e96991286088f00119c0f228094029b0b981c2110230393818f159909223a051d383406445c48490904b010480c78acc84911d028e9c1a03222e24248482580824063c56642488e81474e0d019117121242412c0412
+
+private def digits_71_34 : ℕ := 0x5403d00062b600858b5890500036943367301e0f0648c0964c5b8452f19868c39ab95e7c79d487c24542fe33602da1321ce580962e98a254692a03650f847ecccbd580c5a6349618086ed01a124219654157b85ccd70d30611805c002c08601a93009040030b9d900038b1a007009f084088735093b87c7d0ae58c43463a98990247da253c592816e19e3a350041f325198264e8b8c401019376a2228271960a7e38a82707122b58bce954ae91344a397081f10aa470ecab710f5e225c00b8038f86808c952803f1403906b208400080007400e095cd001b221080060419bc18f801932987a9467859e0c407ab38c9340724d29f5ce8eb042609185305ebc1864e038218fb17455e818ad99b28b1a0ab221d2c43c90014607dc445819d1010b910414442b8551a12b56722a2160092b3800880329d6807ae00264e01807400001700f40073038018581802d6afa29d00607ad1ce5f388ced83b2b0dfa960983892b01c22641211e5e1503840b4699611619f4b0cd0c5c682bd4e458a62f09f1a2a847240e2c3188ae139e188802e0014c3b00c40004814027290d580080104376012ba1200a8342e9c0068f9f162e406426100c900679983809823c5640a880c4d4c110b889046553871d018b00e6918308493183eac5826e114bc661a30e6ae579f1e7521f09150bf8c2000f0110d1f00540802acc00f0f0da80700028a4600b0b2e018a332c08806eb54ac661979b5258fba5474cbe4a799998810296405941e64d4e3d4ead52888d14c034c41825eccc4058c110a34f223e6ab0fa51a7a032284dd3110457c6249d52a58ddbc6781d6070eb8f823f1459050850b100d62008201000369400600d9cc000f07830048c0964c401a2c423347eb46b81e4e23560c8f88620c92f5e883151a79d885a3c6b07a8d705810da934820c2e7640bc1483de418419e183ea560e2ae83202815eb276ca2250911ebe44e83240200b03569878580d538f06e8cbd04990a20e01f3d7008a0610adb2c4e610a650314ab103cf9942890b21e591836e6caa34c585c10a5a01870f8b927afd807348c1842498c1f562c1181e0168e00e403e7119d806001d958601fa960013071256000163c20072fc5c444f191284e11a947001a36c2c33920dc3c43259334464c40f88552387655b887af11157a062b66e1002978019800d1873500e402f3e3c01d487c0048a85fc6008d705810da934820c2e7640b116c0d18a02a592e8ad22076cccc9408bdf8a1c412b922fa038446d71738f86c64a94fc5720d641080803a3825734364421060419bc18f8a807a000c56c00e11329d6bd70993b00e800177a1cc0e30b032d6afa29d028970530ed880481539486ac22086ed2ba12541a174e18000e00d2306002120098c003eac58200207c4347ca812acc78786d5c05148cb0b2ec51996045c22641211e5e1503840b46a162d62414000da50cd9cc0783c192302593146017000b021806a4c0241000c2e76400012af40c56c607ad1ce5f388ced83b2b0dfa960983892b004001e022154801c3b0055b8010f5e2200dc22978cc3461cd5caf3e3cea43e122a17f1a01a620c12f666202c608851a7911f35587d2957a062b60201807348c1842498c1f562c10146b82c086d49a4106173b205403d00062b600207c42a91c3b2adc43d7889c22641211e5e1503840b46810200abd0315b010204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_34 : @CertifiedMatrix case_71_34 prime71 :=
+  @checkedMatrix case_71_34 prime71 grid_71_34 digits_71_34 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_71_35 : Grid := expandGrid 0x3e486450145c784a2002827a18382e687a3a7a2a78381a6c4242663a5c240a48e438accc84a88871f1b0c18a11e831d840f063f0500112d086436480e8854307462000500c890489109a8f0b901b1b80129a1c3a09432e3c1878487a224618684806220860991420d884b07484d02020993079e978a929c141095930813058a12898805158580930089909c9a2214859f0f969b8087190293841e818b1e9737221d1903403c413924301c35072c411b24422f1e0c333b428662008c60181c3e802682648910b010fcd0c42d18917221b9dae020f7a28066e2a0a78283a5a662c36bd008029894a50e4515411f101c04100b250743112d0722022b300d100a0e283942351d3638311d2000371304432f1d205c24401e7c6c2ac44c00b464b450e400c0ac786cb848fc886444dc18ad0c30d8d8bd18d070e04c14e8d03ce8ccc06860e1394011503001f1c350311243d072b1b241a0421140727223700800e266c561e043620246e500ea43c8900c0d81869e0514162b33022f36567a1262707860783e6c1a300a0408161a1e8a3e461e382c4e265ca0640004f834a054b4fc1c4cf844b8f8214131343271127240116440b4674165e22663870646a500c724e1a2c1a54381c88242d0cd8980904a4685c48acbcd2283a2920e9505889621a0219b001a819ca29723058fa08a8a9aa08699851c94170d84820d821a940d158d08890d2434283c1e100a0b31142b273844013f27143e26012644113c5c706c422c12f8e81c9c34886ce048c50d793031c1a072212181b8e0a92009384240e164006627514c808221808215a2881581949d009804188c18901090972299068b8e9c9e0e96918b1d039a9917230b0720811019879222219e0c890d0d1e179a061735281e46163480284c067070bccc38ac74bcd030b9a940f230b1a4014260338385e661c563a5e68185cd4a0791858d200a13019c1c2f330e2b1d
+
+private def digits_71_35 : ℕ := 0xbc0220005a8d008d63e3ca94b658a91c372919ab5255cbc10845a470a4c9510a93b65d1a08e7841f8986414c2447972242e613f7c4840c2ac93461e9e2a3470521146044036719c8b0a2d805243972516b430428021996a084006e020994e003a5010dc8026e49c0001c4116e95b40110e0923829e1940591ac14e07b6624984610412174690f8f689a29b8cc80c612796a48a5d3a04a209992ec4d2620c5a8e6c7033a86ada9d68f44ac6ec97c0210919d32917810cccc35266cfab7e00f0048ecd006e75400210c0416889837001c3008c0213914800435a3588018384357cb00050a4d30e20ca08d26697396eca20a16c902a3270f25442852144a8f06349451f6834d8b5ebd1016a3523b12bc11e3eb8e3d521c99b7c74d1c2a4e096165c4b380755aa3850b96627c8ba5514c2c0800080361628018b00123a00d32483002700880398c640373d0403a40b1045010199074dc3244281f83420c2386a7d09f726ce075e1092c8adc98b10a97952229294310179132d20a0784d2196618a8e0600f4374e8f938c55292661c037010612f008d88086680418278f80120110a0a003b76a01b091b08f805eda0a752cdc94345218354898ad7c4de2b36a9a8228fc6c06ed900a7865490865e1b24671740126091120a13391691c29325442a4ed97468239e107e2619052740190091f1300fca80304c043348d3006600e1034010446e01e202e0150016bdc1f3254ebd148842508398257001393365c6c238857b0784da1e225529e243c3a316fa28752bc53746b95b366eddbc3e290b600f8dbb406450452b8f088631c2f1a04c0300d40a33a9d5af5a858b32e4d1ac00f8f0054014b658a8023010dca400cd5a90055cbc108400e3e45b458aa853a7e1920850f973e3c8cd8d12061185f1191350158b77c21bc1329c3a586e49b92700946051a339210d1a356ec78a4cddd9f411122316d9f8f22104ad56a40920200cbd8910140388c68d24960c18b00f922040e1556ac096850d8404a0c7a84c0d227066559352754af3c2a29d0a0cc077eb980a6e5c922165d4a26ead92338ba00930488905099cc0660083a00dc00648850007e001a106002386a00fa13ee4d8024a0d903b1528626d012b50bdf9762ad1a57c2d0a30aa400941118930c24e9948bc0866661a93367d5af4405a8d16900385200c802a2152700d802e8d0400e784003f130c8290021bc1329c3a586e49b927018b548420182afd23f1255d294e6409a5644d9c0cdc0986a65c460881f9e48ecd373aa084382d11306e1c34684e452086b46b118384357cb178044000b51a00201361628c5848e9a649062744e63196e7a0ba40b1045021dbc184bd1b1866a0c13c7c4a214143b76ad848d847d9004600e2e8000498004888020a13390074ca47c4df95304e19a469999c20690446ef101700a8e075e1092c8adc98b10a97a358f8f2a52d962a470dca466ad49572f04211001b8082653800e9404372009b927000015e880b51b0199074dc3244281f83420c2386a7d09f726ce80320122f02003330061a80266cfab002d2385264a88549db2e8d0473c20fc4c320a518b7d143a95e29ba35cad9b376ede1f1485b2f4405a8d020192338ba00930488905099c8110de0994e1d2c3724dc9380bc0220005a8d0074ca45e0433330d499b3eace075e1092c8adc98b10a978102017a202d46810204001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_71_35 : @CertifiedMatrix case_71_35 prime71 :=
+  @checkedMatrix case_71_35 prime71 grid_71_35 digits_71_35 (by decide) (by decide) (by decide)
+    sample71 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_211_30 : Grid := expandGrid 0x2cb176227a805b85350a4b1f52a1668afe7b1a344f93699ce900a36edb68ca536aa8d434d81f164982d6167289dbbc39694514fb589c99f24615e816c34c73a913cf2e2b12be2f89b9bcd40c44a4013155cea8260a310f7b70d02e316b24a052cb832517000edda21caa18d6c23778354e304d8c413a6419e2baa2c34911eb655530f3312d512583a5de8410e00e88e48dcc5a39281e0cd93c44ee23b2871937d3496a69a31ae734f210fa99274cd37cc3a763cae2991a2c7968a991f040b8b4cf53435d32200ff252acb3f1796053a11afca22834a3612f9a520759978e1cf4dbf421f0484b2eeba3e43b88610aeb9cd0fa313d285c0b6558f59b9a46952985329063f3d4103103d2a5902c92a660e2162f60cdb75500c8aaec02f0654d82ea57a554e0128cdde1a0d18a939aeb22b24ea56e34ac855f6a6f121b690a124d1e0ab5d31bb25e97f75f50c3c36d25bbd2aa31bbd033a100442d13b6f85f6319a58b813d256d5c9d8170d5bec40c02158e0cebee61c16bfaf995019069b9f84497cd67f1f4b76723c5f6a9e4d24ad098f99870496d4c2cc3dac5091e4d1d6f49e5d5f06730d15d3a4fc4d1380b2174634e7077b000e075556afc3e385178128d446c33815cd578351eb4064c9ae41964e0eac5b0994901e9acdded65e153e15e397d82a13072ea1aab4bca34c0790a8005e1c592552dae6c85594ba97da39d0ac85bd3cd1c2480e72874e24563f34520b186e8b4c1bbc8ab89cc5d81b627923a4807e704578f2704ae68da4b713a355bc4b33ba7803d8b1ecb5723a7158a071d3a99570173d01c18ee7290568d6082c1c49520f571034ab8de242bda01142372ee64eb5e3c09a2de93a5757018947c0164d4905b49adab68c21d43ee62e5458c112066b9048747c70a600fecaf82d40a33172a2c60890335c8243a3e3853007f657c16a05198b95163044819ae4121d1f1c29803fb2be0b5028
+
+private def digits_211_30 : ℕ := 0xaa002b00017033009da9234296a27c90cc17a7aa0d723459a1b99ac37f0895c60e9fbb6a028445bc39751e7b06b4349b6fb5563c6a0a306fb28526149b1f6c429145401fc0698ed011080a8b78527d23959db3b36a2233a8271bb74caa5a5d252e2e683993600053008919a700110900c63a0056cac10b003374383d4d7d07336d0b28408a3eb32044849461484f7e70b905100c8ecc02cb0d1e599c754563781c0b9bcab99ccc94ad13c77c4db19f201bd1c63fd26dbb606e901eb33c043e8b4ba5051a2d805c9d82bc251364bd4da31456a1aa26171fc60074004b779100938e1800c82100ae698c8e8a0092ae0003003a1432c40063bb941800821c98c2013e00a9c27990677eb0739c6e5881c9384e223c70be8438081c7e1990c4627d539a4abb285c2697493bbebb9aaa2b01703311af9d5a9ca057b0be17259b2e78801cc661d05dce5db3abacb368644e570c97778d68394542c218587bbe00a6003f2c9300547600b925003b6763680001002b00221e200034c47b00001fbbc13d002d7206066a4cca2dca2f70b13c745784c0a2657e0e63b67db151612502c96bcb10cb495cb0159fc142b3496f9a891bc3273062b04aad80312e58c64f88045680c344678b5f005300893b120078aa00c6cd00c32a859c0032002fab410016c9660072bf7f572c004d52a55560bf9707aa6b98252b191b9a514707cac62d09a967aa8a243f368b206b08272ab14b7194d1403a4555a5b9ae8e7d470d0895c60e9fbb6a028445bc39751e7b06b4349b6fb525001300643e9f00841c00566f008137694b009f0092393b00689977002761cf752b0008b1c6669fbb1081c022538f251ecb073a1a403a44c08d61863e2abf802fa7772ead6c324679cf965114c692b7c3541d8b3d8211235d3290562f877d708229cf1e0a937340193346761713950a707b788ea0a08e1249bab3c62e8638b6629da9002342009600a27c90cc001700a7aa0d0072345900a1b99ac37f00abb39dc1cfb863c4543d9764c764127c2e106fab584c9420565734c1aa584e72036860538919a71109c63a56cac10b78ca99c69f3582a6937b35990c007590738d286d2d9c4108b278413e9f36ad3dac380100d25f169e2b192b0fb996489042c11f377471ca94c868289c1f26a69dd03f61b671c5a1ab2621281347af4181c77d54168d1ca27256cb380749420203257b6ba0926e830e94d1403a4555a5b9ae8e7d470d2d72000606006a004cca2dca002f0070b13c0074578400c0a2657e0e008392942f32b82931135c198b0697d156c1796fc0178568165a87525889aa20892c91251364bd4da31456a1aa26171faa2b017033089500c60e009f00bb6a0284004500bc3975001e7b0600b4349b6fb50060538919a71109c63a56cac10b2111b71ccecaa57d3b9f615d6e391f9f175dad26adc42582413668418b183792c6744b7791938e18c821ae698c8e8a92ae033a1432c463bb9418821c98c2013eaa002b0001703300bea63f2c935476b9253b676368012b221e2034c47b001fbbc13d015f53893b1278aac6cdc32a859c322fab4116c96672bf7f572c9400d100403a450055a500b9ae008e7d470d002513643e9f841c566f8137694b9f92393b6899772761cf752b63b67db151612502c96bcb10cb9da9234296a27c90cc17a7aa0d723459a1b99ac37f600053008919a700110900c63a0056cac10b0001aa2b0170332d7206066a4cca2dca2f70b13c745784c0a2657e0e2500130064bd4d00a3140056a100aa26171f000895c60e9fbb6a028445bc39751e7b06b4349b6fb5965114c692b7c3541d8b3d8211235d3290562f877daa2b017033010094d1403a4555a5b9ae8e7d470d0160538919a71109c63a56cac10baa002b0001703300251364bd4da31456a1aa26171f63b67db151612502c96bcb10cb010100aa2b0170330101010001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_211_30 : @CertifiedMatrix case_211_30 prime211 :=
+  @checkedMatrix case_211_30 prime211 grid_211_30 digits_211_30 (by decide) (by decide) (by decide)
+    sample211 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_211_65 : Grid := expandGrid 0x8493682399796e389d96aa72d42e16de7d5b40aae6046695362cea52986c190e519239f176a22b2ae4f49e6e934373c0a4baf596e0391549c6599258209314c92d9019d1847f342e076940abc3de0847e91a6f18bdaf1d59dc578d393d80a4cc91258172e46c15660f04d855a0282190ddc540e233116c3c05009d22ccb8ae38eb7570d3a0fdc3edf628cd0e24fc686e918b2d0b8a5983b4d0b462ed5dbeb5e5c4b49326439a9953b8c8cb48e66328983261f52a055456bd1322c1b152752c85cfacad5e5cf21da4ed1c0a03b540d74b580b224f0e7c7ca3236a4c7c3f58a770346815cdd218905a75292a16a8aa42d10c692c7732912c14cc5c7c5aa5cacad21942fc0050024a1d2b09e104480cd3626313cf521078c3c7b29da925d6e724949a84cc87258662c7d11bacd1e26a959f0e14d5748d045402aaae70d1656be555560747be1c2034604d1e1a7d92b851c4185aab0e2642bc90920a95e59cdb5b9a63967ee7a5a548c187e8095de943429b966e24ee8e206bb700e8c372fa54a8997710f334e5a932ecc901cd277084254d0bb7c2668981cff0ca5a224c1c25866e6917464a1050329d6438cd902e9e2cd10dbba372993ac62880898e666b5035888270724130945495bc901a84660076895df069909a64c8ed4945f53a1e88b064ac35da02a494c00538c5d623cc4aa96d99854a50f54c81b5ac0e1b7833a53531b02c7816ac682732a69bf34b31dc462683556c345520ba7323eaca0dd288d7aa68256ae8185482a510ce10fb0620e22c8453a6e3b25b3732e4cbc8e925491296872c7cab8373d92bad1ad61984c5c19a0825fb7ad54674690ce1ee024488965cb15af32bfc3e3418260520be8bdb683cdca582b1c25cc121196a48896d5875daf29753fad7cec3c76a142db2666e2c844b6ac3aed794ba9fd6be761e3b50a16d93337164225b561d76bca5d4feb5f3b0f1da850b6c999b8b2
+
+private def digits_211_65 : ℕ := 0xc100b700019f5e0025832396678968395d4d187ebb85a267567ab4d26ba6b864b0215a8e80a64b0d269aa91d757f61bccda24ea6898468b2910c92291e43b6875851224f2bc456aa937e6d239fc515c69340707f15627c89b1073505ce579e6346ab44d1afb70029003ac79a007d9d00c6aa007a644a5f00c94b4d442d6b7b7562ce0b7e30859b340fd05640330bcf590c430bb1770b261e19108d799241d2469f3aad8a577113abbd297557a53e13585e2a2d9dcca4227a4b3a4799cc858688897f5aa17cb84d5b74429952749961c40cb9bb598961afb10017006922b3005e2f3c00855500a947c33421008e7f00b50026a747040068cd5f0000933d06923a78004043babf4b53388d5835546f9a3b41385237969e4b2c60a63a11a346901e42af75bf20a6be9182109b03c1b7019f5eb08ec38abe464f8a485b7a640f0f31a211a5321cc692921975977082cd607e08ac2d4d8c433f89b23ac02b005c007d9344002d7f000c1f006f4f8ab8009400b70014b7c4003d565000865aa3b93100a70c04607a58a741c090812631b8183a0b8c4e0ecbc6c11a4a3c5b2210448c17a961522ec2c3527669ae5c17693a33d2526a5723995d558d2547c602429b7a560ca17544b60029003a617d00001300c6b30073a9748a0070000ece81009e202800cda3a375a20013334ba904ad687e191c96c0904aa76852a1a5764a31873eb82e91b2789d376097d08253129a4118407e5b9e07530c3a7750ba48a6b864b0215a8e80a64b0d269aa91d757f61bccda299005200748e6d00c5d100b948006f7d394f00b800cf0e32002e8dad006ac66d186300a6626404215ab9816499b0021ba909498fc9b51d4e690d0115676a0a585b2f482f93a1323a2911b6ce29588e3aa0ce8e233097a5c6b213086b7126544356a18c3614aba6a83bc1c98432563c58784c8c0fc819494b82171f834e5042c5c525830023960067008968395d004d00187ebb0085a26700567ab4d26b00c894af33bb19d2a2862e0a74739dcf3cd1565f271979671ab93e4641599749ca12cbb7293ac79a7d9dc6aa7a644a5f79ad802a08112d4843196693a5501d5bc5ba950f6f858f023a22b0901aa111c1374001000b409c6392716b5fc36c29c933523775c8be867f836e53514b3e6340aa3f7a89c43e173798bc135262b419862a1a008da160c367b9ceb4909b3a10504e3e8c806a0c512d18407e5b9e07530c3a7750ba48a70c000460007a0058a741c000900081263100b8183a000b8c4e0ecb005953a8b7c1197720bbb3540d17bb7884386b5fbb743f701408bb9cac70ba798c2b779952749961c40cb9bb598961afc1b7019f5ea6b80064b00021005a8e80a6004b000d269a00a91d75007f61bccda200b7293ac79a7d9dc6aa7a644a5f2b6e90769c6fba549a7d792398627f210e09cac84f8f2a2f1ac8687d299a3f1db1176922b35e2f3c8555a947c334218e7fb526a7470468cd5f00933d06923a78c100b700019f5e002b5c7d93442d7f0c1f6f4f8ab894b714b7c43d5650865aa3b93101b6293a617d0013c6b373a9748a700ece819e2028cda3a375a2180040007e5b9e000753000c3a007750ba48009952748e6dc5d1b9486f7d394fb8cf0e322e8dad6ac66d1863c6c11a4a3c5b2210448c17a96125832396678968395d4d187ebb85a267567ab4d26bb70029003ac79a007d9d00c6aa007a644a5f0001c1b7019f5ea70c04607a58a741c090812631b8183a0b8c4e0ecb9900520074996100c40c00b9bb00598961af00a6b864b0215a8e80a64b0d269aa91d757f61bccda2b6ce29588e3aa0ce8e233097a5c6b213086b712654c1b7019f5e010018407e5b9e07530c3a7750ba4801b7293ac79a7d9dc6aa7a644a5fc100b700019f5e009952749961c40cb9bb598961afc6c11a4a3c5b2210448c17a961010100c1b7019f5e0101010001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_211_65 : @CertifiedMatrix case_211_65 prime211 :=
+  @checkedMatrix case_211_65 prime211 grid_211_65 digits_211_65 (by decide) (by decide) (by decide)
+    sample211 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+def grid_211_100 : Grid := expandGrid 0xc2579c2af80e28872b1e662c0445731d735f672b1a1622fa530989121c94a1115429f845967e54a491e22302993994b95a764902e9dc2ae6ad4bcb48e8b5d648248eca5870ee07ab372cbe6743ca6532670344442576b74168b92290eb89156c9d2f4752a9e5753716733a490e2124d57aa350ead45440d59a1c05cded40a2a463d91b631e7c9b38fc62aa50763606335b8219ad34840e81212acd99f16ed741b757c1b109c564660c609b9682b6977abcd35ba4bc66f27f4d10e411eee292387878140a1d29465ef3944802af065b3b8c1a3a2363511b2d90ce7d2196a6e3516ac5a54374be3e8022f6e0022491c0bd14c46109f152747b6bea6069f2c07977c8948be9eb249bfd053a9ca29795d148e37805d1eb953620249ede8e716b2faf23d058acea4eae1da626a8ec2cd061ddd8000af4881757983033df2e51980e9ee8e3934ba4814f11b2c1c1436f7f7e389c369e433b7ecd3b5f7b01390e5084ae74ce7a24f26ac844f016c9b56dddfe3ded1d700032ab657b63a54c72863552a703e1a430b874f5b727cd3529a470b7a5f5f3539974846c57345a5464f31407c82dedc224f4259127c5904b0f844694d17c109d854b30680d6f6a07908e36d4e2ec1612960a7e2aa2c251af2cfa9728304454358d85922a7af1b3c23923bcacdca159fce64e439b937b2b189d0a52e9323c15c0d369227453f629c5788c48087ab9cbe23b67635304024236296d1199b0230510ab8c511a3cecafed8df32bd9408d5f8bdc6586964750259694988591cdb928a0952f4fded63b4c4ad515cc8ce2b1504642d88b657ca4936049a09baa68643570ce6ce930adf299f43d2c387a49905c50cb7ac1b825b1c81ac0d4911c347d492c681370b86518999e7512c958f6ab57b43b27ecc1f5467965d969418733a8964ac7b55abda1d93f660faa33cb2ecb4a0c399d44b2563daad5ed0ec9fb307d519e59765a5061c
+
+private def digits_211_100 : ℕ := 0x3b00c1000178690005872f7f8fb877738b988fcc49686c5b5798125d03ad256baa1ba334a1cb1917ba958acccf7b16aec0bd7e57139053966f3a9cd146cb25531a202347b4144e43b65218970525cf1bd1112b4c90c13e23713058beaeb174499e5fa75cc2c200540037a45900b01600840700992c668f0084218b5a9879997f988fc46d29ceacbbb2566701900c0f3c06a983aa7b7013088229531c31878c5f97a612049fbb1e9c632304a187105232a5007c8c2534c84a5780618445bd710a6476ad96919a5a27a34d5dc7ad043d798aa2a4422b6f5553001800155dca0074345500b9520056bc65c7a9006861007d00cd895a5c007a9c877600776b71a35982002f653e648f7e660c8baf95d22a725c614da9c13d96c9578dc1ab0fc72439ccc43f5d074d4e3261b39d163bc10178695ebc7c375829cc4e402893ae2a67a3a5bd2f377d257b150676c19e184a6414495595c268bfaeae072b63bf0017006cba0300289d00066f001bc9b86d003c00c1009ec90f00429a9300039e0040b700785449b916c48e45c825292b59af40496841b868b71e4731b7b98649ca2989196b4e34c63f285ab095d24cc0ca37b14d9e3ad01a9c55a55e539e84168d66992f887b1222c1005400375dc7000f2c008412001e36351b001000a8881300a95189007e40be660000789e496f50c497d1413d7f173fafcca9b35f3b0ba62d450e233e0ab1989444b209c194320bc71a26056dab4e255906527b7a6981ad256baa1ba334a1cb1917ba958acccf7b16aec0bd5d00c700ad2a75000e1a00a2590072b54da60004001b659400492b05008681af178500adc16ba41ba34242bfbfb6b7278ac266b556ce4c50136850c7759aa6bc615c2db6ac9b253e4d5b7966d1a3684047479b97b683211b5cba762520af368771760c91c112ba955b0684754fa94f1a2b20b50b82104f94b39b02850c744a94210587002f7f008f00b877738b0098008fcc4900686c5b005798125d03000196ac024705278d573fb5adb68f981a8f302602c7a93059a2c0bb81429caec47a3fc25437a459b0168407992c668f1f667754c9c21d06c26dc1164626d1b5c89b7c72c6cfb37a5f51ac42a05e6379988a0100754e8c8e5f90137618c7233aba040c5a0c9fa67f82350abc61896b4da0bc8284c9c0523eb2318bc72132cb66623109452ab878a3a26ac8590f8eca10b1558907be8c80ac26056dab4e255906527b7a698178540049b9001600c48e45c8002500292b5900af4049006841b868b7009dc2442a42058fa1bf08860a5fbead5ab56e26211b38462e1807949b0a1a1a45a33b5dc7ad043d798aa2a4422b6f553bc1017869ad25006baa001b00a334a1cb00190017ba95008acccf007b16aec0bd00c25437a459b0168407992c668f2b848e7faf1696621ccc8ccf97d26c1b521c6c903fa97d838c4eb37fa6af371a5318155dca743455b95256bc65c7a968617dcd895a5c7a9c8776776b71a359823b00c10001786900bf176cba03289d066f1bc9b86d3cc19ec90f429a93039e0040b701c154375dc70f2c84121e36351b10a88813a951897e40be6600260005006dab4e002559000652007b7a6981005dc7ad2a750e1aa25972b54da6041b6594492b058681af17851e4731b7b98649ca2989196b4e05872f7f8fb877738b988fcc49686c5b5798125d03c200540037a45900b01600840700992c668f00013bc1017869785449b916c48e45c825292b59af40496841b868b75d00c700ad043d00798a00a2a400422b6f5500ad256baa1ba334a1cb1917ba958acccf7b16aec0bd7966d1a3684047479b97b683211b5cba762520af363bc1017869010026056dab4e255906527b7a698101c25437a459b0168407992c668f3b00c100017869005dc7ad043d798aa2a4422b6f551e4731b7b98649ca2989196b4e0101003bc10178690101010001
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+private def bundle_211_100 : @CertifiedMatrix case_211_100 prime211 :=
+  @checkedMatrix case_211_100 prime211 grid_211_100 digits_211_100 (by decide) (by decide) (by decide)
+    sample211 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
 open XiongTransfer XiongElim XiongDegree XiongDet Matrix Polynomial
 
 theorem empty_weight (c : CaseData) [Fact c.p.Prime] (hc : c ∈ allCases)
@@ -9871,330 +6703,85 @@ theorem empty_implies (c : CaseData) [Fact c.p.Prime] (hc : c ∈ allCases)
   intro k hk he b h0 hb hp
   exact (empty_weight c hc hD1 hD2 h k (by omega) he b h0 hb hp).elim
 
+private theorem closedEmpty {c : CaseData} [Fact c.p.Prime] (M : CertifiedMatrix c) (h : c.roots = []) : CaseImplies c :=
+  empty_implies c M.member M.firstMinor M.secondMinor h
+
 section
-local instance : Fact case_71_1.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
+local instance : Fact case_71_1.p.Prime := prime71
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
 private theorem close_71_1 : CaseImplies case_71_1 := by
   intro k hk he b h0 hb hp
   have h := surviving_weight case_71_1 grid_71_1 refs_1 (-24) (by decide) (by decide)
-    minor_71_1_1 minor_71_1_2 matrix_71_1 (by decide) (by decide) allValid_1 (by change @Eq (ZMod 71) (fastLam case_71_1) ((-24 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
+    bundle_71_1.firstMinor bundle_71_1.secondMinor bundle_71_1.matrix (by decide) (by decide) allValid_1 (by change @Eq (ZMod 71) (fastLam case_71_1) ((-24 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
     k hk he b h0 hb hp
   change k = 1 at h
   omega
 end
 
 section
-local instance : Fact case_71_2.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
+local instance : Fact case_71_2.p.Prime := prime71
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
 private theorem close_71_2 : CaseImplies case_71_2 := by
   intro k hk he b h0 hb hp
   have h := surviving_weight case_71_2 grid_71_2 refs_2 (240) (by decide) (by decide)
-    minor_71_2_1 minor_71_2_2 matrix_71_2 (by decide) (by decide) allValid_2 (by change @Eq (ZMod 71) (fastLam case_71_2) ((240 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
+    bundle_71_2.firstMinor bundle_71_2.secondMinor bundle_71_2.matrix (by decide) (by decide) allValid_2 (by change @Eq (ZMod 71) (fastLam case_71_2) ((240 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
     k hk he b h0 hb hp
   change k = 2 at h
   subst k; decide
 end
 
 section
-local instance : Fact case_71_3.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
+local instance : Fact case_71_3.p.Prime := prime71
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
 private theorem close_71_3 : CaseImplies case_71_3 := by
   intro k hk he b h0 hb hp
   have h := surviving_weight case_71_3 grid_71_3 refs_3 (-504) (by decide) (by decide)
-    minor_71_3_1 minor_71_3_2 matrix_71_3 (by decide) (by decide) allValid_3 (by change @Eq (ZMod 71) (fastLam case_71_3) ((-504 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
+    bundle_71_3.firstMinor bundle_71_3.secondMinor bundle_71_3.matrix (by decide) (by decide) allValid_3 (by change @Eq (ZMod 71) (fastLam case_71_3) ((-504 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
     k hk he b h0 hb hp
   change k = 3 at h
   subst k; decide
 end
 
 section
-local instance : Fact case_71_4.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
+local instance : Fact case_71_4.p.Prime := prime71
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
 private theorem close_71_4 : CaseImplies case_71_4 := by
   intro k hk he b h0 hb hp
   have h := surviving_weight case_71_4 grid_71_4 refs_4 (480) (by decide) (by decide)
-    minor_71_4_1 minor_71_4_2 matrix_71_4 (by decide) (by decide) allValid_4 (by change @Eq (ZMod 71) (fastLam case_71_4) ((480 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
+    bundle_71_4.firstMinor bundle_71_4.secondMinor bundle_71_4.matrix (by decide) (by decide) allValid_4 (by change @Eq (ZMod 71) (fastLam case_71_4) ((480 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
     k hk he b h0 hb hp
   change k = 4 at h
   subst k; decide
 end
 
 section
-local instance : Fact case_71_5.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
+local instance : Fact case_71_5.p.Prime := prime71
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
 private theorem close_71_5 : CaseImplies case_71_5 := by
   intro k hk he b h0 hb hp
   have h := surviving_weight case_71_5 grid_71_5 refs_5 (-264) (by decide) (by decide)
-    minor_71_5_1 minor_71_5_2 matrix_71_5 (by decide) (by decide) allValid_5 (by change @Eq (ZMod 71) (fastLam case_71_5) ((-264 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
+    bundle_71_5.firstMinor bundle_71_5.secondMinor bundle_71_5.matrix (by decide) (by decide) allValid_5 (by change @Eq (ZMod 71) (fastLam case_71_5) ((-264 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
     k hk he b h0 hb hp
   change k = 5 at h
   subst k; decide
 end
 
 section
-local instance : Fact case_71_6.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_6 : CaseImplies case_71_6 := by
-  exact empty_implies case_71_6 (by decide) minor_71_6_1 minor_71_6_2 rfl
-end
-
-section
-local instance : Fact case_71_7.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
+local instance : Fact case_71_7.p.Prime := prime71
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
 private theorem close_71_7 : CaseImplies case_71_7 := by
   intro k hk he b h0 hb hp
   have h := surviving_weight case_71_7 grid_71_7 refs_7 (-24) (by decide) (by decide)
-    minor_71_7_1 minor_71_7_2 matrix_71_7 (by decide) (by decide) allValid_7 (by change @Eq (ZMod 71) (fastLam case_71_7) ((-24 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
+    bundle_71_7.firstMinor bundle_71_7.secondMinor bundle_71_7.matrix (by decide) (by decide) allValid_7 (by change @Eq (ZMod 71) (fastLam case_71_7) ((-24 : ℤ) : ZMod 71); exact @of_decide_eq_true _ (ZMod.decidableEq 71 _ _) rfl)
     k hk he b h0 hb hp
   change k = 7 at h
   subst k; decide
-end
-
-section
-local instance : Fact case_71_8.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_8 : CaseImplies case_71_8 := by
-  exact empty_implies case_71_8 (by decide) minor_71_8_1 minor_71_8_2 rfl
-end
-
-section
-local instance : Fact case_71_9.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_9 : CaseImplies case_71_9 := by
-  exact empty_implies case_71_9 (by decide) minor_71_9_1 minor_71_9_2 rfl
-end
-
-section
-local instance : Fact case_71_10.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_10 : CaseImplies case_71_10 := by
-  exact empty_implies case_71_10 (by decide) minor_71_10_1 minor_71_10_2 rfl
-end
-
-section
-local instance : Fact case_71_11.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_11 : CaseImplies case_71_11 := by
-  exact empty_implies case_71_11 (by decide) minor_71_11_1 minor_71_11_2 rfl
-end
-
-section
-local instance : Fact case_71_12.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_12 : CaseImplies case_71_12 := by
-  exact empty_implies case_71_12 (by decide) minor_71_12_1 minor_71_12_2 rfl
-end
-
-section
-local instance : Fact case_71_13.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_13 : CaseImplies case_71_13 := by
-  exact empty_implies case_71_13 (by decide) minor_71_13_1 minor_71_13_2 rfl
-end
-
-section
-local instance : Fact case_71_14.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_14 : CaseImplies case_71_14 := by
-  exact empty_implies case_71_14 (by decide) minor_71_14_1 minor_71_14_2 rfl
-end
-
-section
-local instance : Fact case_71_15.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_15 : CaseImplies case_71_15 := by
-  exact empty_implies case_71_15 (by decide) minor_71_15_1 minor_71_15_2 rfl
-end
-
-section
-local instance : Fact case_71_16.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_16 : CaseImplies case_71_16 := by
-  exact empty_implies case_71_16 (by decide) minor_71_16_1 minor_71_16_2 rfl
-end
-
-section
-local instance : Fact case_71_17.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_17 : CaseImplies case_71_17 := by
-  exact empty_implies case_71_17 (by decide) minor_71_17_1 minor_71_17_2 rfl
-end
-
-section
-local instance : Fact case_71_18.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_18 : CaseImplies case_71_18 := by
-  exact empty_implies case_71_18 (by decide) minor_71_18_1 minor_71_18_2 rfl
-end
-
-section
-local instance : Fact case_71_19.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_19 : CaseImplies case_71_19 := by
-  exact empty_implies case_71_19 (by decide) minor_71_19_1 minor_71_19_2 rfl
-end
-
-section
-local instance : Fact case_71_20.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_20 : CaseImplies case_71_20 := by
-  exact empty_implies case_71_20 (by decide) minor_71_20_1 minor_71_20_2 rfl
-end
-
-section
-local instance : Fact case_71_21.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_21 : CaseImplies case_71_21 := by
-  exact empty_implies case_71_21 (by decide) minor_71_21_1 minor_71_21_2 rfl
-end
-
-section
-local instance : Fact case_71_22.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_22 : CaseImplies case_71_22 := by
-  exact empty_implies case_71_22 (by decide) minor_71_22_1 minor_71_22_2 rfl
-end
-
-section
-local instance : Fact case_71_23.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_23 : CaseImplies case_71_23 := by
-  exact empty_implies case_71_23 (by decide) minor_71_23_1 minor_71_23_2 rfl
-end
-
-section
-local instance : Fact case_71_24.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_24 : CaseImplies case_71_24 := by
-  exact empty_implies case_71_24 (by decide) minor_71_24_1 minor_71_24_2 rfl
-end
-
-section
-local instance : Fact case_71_25.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_25 : CaseImplies case_71_25 := by
-  exact empty_implies case_71_25 (by decide) minor_71_25_1 minor_71_25_2 rfl
-end
-
-section
-local instance : Fact case_71_26.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_26 : CaseImplies case_71_26 := by
-  exact empty_implies case_71_26 (by decide) minor_71_26_1 minor_71_26_2 rfl
-end
-
-section
-local instance : Fact case_71_27.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_27 : CaseImplies case_71_27 := by
-  exact empty_implies case_71_27 (by decide) minor_71_27_1 minor_71_27_2 rfl
-end
-
-section
-local instance : Fact case_71_28.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_28 : CaseImplies case_71_28 := by
-  exact empty_implies case_71_28 (by decide) minor_71_28_1 minor_71_28_2 rfl
-end
-
-section
-local instance : Fact case_71_29.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_29 : CaseImplies case_71_29 := by
-  exact empty_implies case_71_29 (by decide) minor_71_29_1 minor_71_29_2 rfl
-end
-
-section
-local instance : Fact case_71_31.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_31 : CaseImplies case_71_31 := by
-  exact empty_implies case_71_31 (by decide) minor_71_31_1 minor_71_31_2 rfl
-end
-
-section
-local instance : Fact case_71_32.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_32 : CaseImplies case_71_32 := by
-  exact empty_implies case_71_32 (by decide) minor_71_32_1 minor_71_32_2 rfl
-end
-
-section
-local instance : Fact case_71_33.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_33 : CaseImplies case_71_33 := by
-  exact empty_implies case_71_33 (by decide) minor_71_33_1 minor_71_33_2 rfl
-end
-
-section
-local instance : Fact case_71_34.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_34 : CaseImplies case_71_34 := by
-  exact empty_implies case_71_34 (by decide) minor_71_34_1 minor_71_34_2 rfl
-end
-
-section
-local instance : Fact case_71_35.p.Prime := ⟨by change Nat.Prime 71; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_71_35 : CaseImplies case_71_35 := by
-  exact empty_implies case_71_35 (by decide) minor_71_35_1 minor_71_35_2 rfl
-end
-
-section
-local instance : Fact case_211_30.p.Prime := ⟨by change Nat.Prime 211; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_211_30 : CaseImplies case_211_30 := by
-  exact empty_implies case_211_30 (by decide) minor_211_30_1 minor_211_30_2 rfl
-end
-
-section
-local instance : Fact case_211_65.p.Prime := ⟨by change Nat.Prime 211; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_211_65 : CaseImplies case_211_65 := by
-  exact empty_implies case_211_65 (by decide) minor_211_65_1 minor_211_65_2 rfl
-end
-
-section
-local instance : Fact case_211_100.p.Prime := ⟨by change Nat.Prime 211; norm_num⟩
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
-private theorem close_211_100 : CaseImplies case_211_100 := by
-  exact empty_implies case_211_100 (by decide) minor_211_100_1 minor_211_100_2 rfl
 end
 
 theorem finish (c : CaseData) (hc : c ∈ allCases) : CaseImplies c := by
@@ -10205,40 +6792,42 @@ theorem finish (c : CaseData) (hc : c ∈ allCases) : CaseImplies c := by
   · exact close_71_3
   · exact close_71_4
   · exact close_71_5
-  · exact close_71_6
+  · exact @closedEmpty case_71_6 prime71 bundle_71_6 rfl
   · exact close_71_7
-  · exact close_71_8
-  · exact close_71_9
-  · exact close_71_10
-  · exact close_71_11
-  · exact close_71_12
-  · exact close_71_13
-  · exact close_71_14
-  · exact close_71_15
-  · exact close_71_16
-  · exact close_71_17
-  · exact close_71_18
-  · exact close_71_19
-  · exact close_71_20
-  · exact close_71_21
-  · exact close_71_22
-  · exact close_71_23
-  · exact close_71_24
-  · exact close_71_25
-  · exact close_71_26
-  · exact close_71_27
-  · exact close_71_28
-  · exact close_71_29
-  · exact close_71_31
-  · exact close_71_32
-  · exact close_71_33
-  · exact close_71_34
-  · exact close_71_35
-  · exact close_211_30
-  · exact close_211_65
-  · exact close_211_100
+  · exact @closedEmpty case_71_8 prime71 bundle_71_8 rfl
+  · exact @closedEmpty case_71_9 prime71 bundle_71_9 rfl
+  · exact @closedEmpty case_71_10 prime71 bundle_71_10 rfl
+  · exact @closedEmpty case_71_11 prime71 bundle_71_11 rfl
+  · exact @closedEmpty case_71_12 prime71 bundle_71_12 rfl
+  · exact @closedEmpty case_71_13 prime71 bundle_71_13 rfl
+  · exact @closedEmpty case_71_14 prime71 bundle_71_14 rfl
+  · exact @closedEmpty case_71_15 prime71 bundle_71_15 rfl
+  · exact @closedEmpty case_71_16 prime71 bundle_71_16 rfl
+  · exact @closedEmpty case_71_17 prime71 bundle_71_17 rfl
+  · exact @closedEmpty case_71_18 prime71 bundle_71_18 rfl
+  · exact @closedEmpty case_71_19 prime71 bundle_71_19 rfl
+  · exact @closedEmpty case_71_20 prime71 bundle_71_20 rfl
+  · exact @closedEmpty case_71_21 prime71 bundle_71_21 rfl
+  · exact @closedEmpty case_71_22 prime71 bundle_71_22 rfl
+  · exact @closedEmpty case_71_23 prime71 bundle_71_23 rfl
+  · exact @closedEmpty case_71_24 prime71 bundle_71_24 rfl
+  · exact @closedEmpty case_71_25 prime71 bundle_71_25 rfl
+  · exact @closedEmpty case_71_26 prime71 bundle_71_26 rfl
+  · exact @closedEmpty case_71_27 prime71 bundle_71_27 rfl
+  · exact @closedEmpty case_71_28 prime71 bundle_71_28 rfl
+  · exact @closedEmpty case_71_29 prime71 bundle_71_29 rfl
+  · exact @closedEmpty case_71_31 prime71 bundle_71_31 rfl
+  · exact @closedEmpty case_71_32 prime71 bundle_71_32 rfl
+  · exact @closedEmpty case_71_33 prime71 bundle_71_33 rfl
+  · exact @closedEmpty case_71_34 prime71 bundle_71_34 rfl
+  · exact @closedEmpty case_71_35 prime71 bundle_71_35 rfl
+  · exact @closedEmpty case_211_30 prime211 bundle_211_30 rfl
+  · exact @closedEmpty case_211_65 prime211 bundle_211_65 rfl
+  · exact @closedEmpty case_211_100 prime211 bundle_211_100 rfl
 
 end XiongBridge
+
+end
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_2511_01436.main := by
   intro k hk b h0 hb hc
